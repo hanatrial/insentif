@@ -5948,40 +5948,45 @@ async function showTotalTargetDashboard(){
     ]);
 
     // BCP (Irfan/Teddy): GT = Group1Barang TRADITIONAL (semua item), MT = Group1Barang MODERN (semua item)
+    // last = tanggal transaksi terbaru di data (tanggal "data per" yang ditampilkan di bawah tabel)
+    const lastOf = (cur, tgl)=>{ const d = toDate(tgl); return d && !isNaN(d) && (!cur || d > cur) ? d : cur; };
     function sumGTMT_BCP(rows, filterFn, tglKey, nominalKey){
-      let gt = 0, mt = 0;
+      let gt = 0, mt = 0, last = null;
       rows.forEach(r=>{
         if(filterFn && !filterFn(r)) return;
         if(isUmumRow(r)) return; // sales UMUM tidak dihitung
         if(!inDashboardMonth(r[tglKey])) return;
+        last = lastOf(last, r[tglKey]);
         const group1 = String(r['Group1Barang'] || '').trim().toUpperCase();
         const nominal = parseFloat(r[nominalKey]) || 0;
         if(group1 === 'TRADITIONAL') gt += nominal;
         else if(group1 === 'MODERN') mt += nominal;
       });
-      return { gt, mt };
+      return { gt, mt, last };
     }
     // BSP: sudah difilter Hilo Tradisional + NS Traditional saat upload, jadi semua dihitung GT
     function sumGT_BSP(rows, tglKey, nominalKey){
-      let gt = 0;
+      let gt = 0, last = null;
       rows.forEach(r=>{
         if(isUmumRow(r)) return; // sales UMUM tidak dihitung
         if(!inDashboardMonth(r[tglKey])) return;
+        last = lastOf(last, r[tglKey]);
         gt += parseFloat(r[nominalKey]) || 0;
       });
-      return { gt, mt: 0 };
+      return { gt, mt: 0, last };
     }
     // SHI (Sehat Indah) Gorontalo: target GT = semua produk (Rp1,1 M), tanpa target MT.
     // Omzet = total DPP (kolom amount ekspor Sehat Indah) pada bulan yang dipilih di toggle.
     // Baris BONUS/GIMMICK dan sales UMUM tidak dihitung.
     function sumGT_SHI(rows){
-      let gt = 0;
+      let gt = 0, last = null;
       rows.forEach(r=>{
         if(isBonusRow(r) || isUmumRow(r)) return;
         if(!inDashboardMonth(field(r, 'Tgl'))) return;
+        last = lastOf(last, field(r, 'Tgl'));
         gt += Number(field(r, 'DPP')) || 0;
       });
-      return { gt, mt: 0 };
+      return { gt, mt: 0, last };
     }
 
     // Data Irfan cuma berisi Makassar + Bulukumba. Bulukumba hanya 2 sales resmi
@@ -6043,6 +6048,16 @@ function renderTotalTargetDashboard(results){
     }
     row.innerHTML = html;
   });
+  // Keterangan: data per tanggal berapa (tanggal transaksi terbaru, tanpa jam). Cabang yang datanya lebih lama dari yang terbaru disebut sendiri.
+  const fmtTglData = d=> d.toLocaleDateString('id-ID', { timeZone:'Asia/Makassar', day:'numeric', month:'long', year:'numeric' });
+  const dayKey = d=> d.toLocaleDateString('en-CA', { timeZone:'Asia/Makassar' });
+  const lasts = Object.keys(TOTAL_TARGET).map(c=>({ c, d:(results[c]||{}).last })).filter(x=>x.d);
+  if(lasts.length){
+    const newest = lasts.reduce((a,x)=> x.d > a ? x.d : a, lasts[0].d);
+    const older = lasts.filter(x=> dayKey(x.d) !== dayKey(newest));
+    const note = table.insertRow(-1);
+    note.innerHTML = `<td colspan="7" style="text-align:left;color:#667085;font-weight:600;">Data per ${fmtTglData(newest)}${older.length ? ' &bull; ' + older.map(x=>`${x.c} per ${x.d.toLocaleDateString('id-ID', { timeZone:'Asia/Makassar', day:'numeric', month:'long' })}`).join(' &bull; ') : ''}</td>`;
+  }
 }
 
 const NAME_STOPWORDS = new Set(['TK','TOKO','MM','PT','CV','MART','UD','TP','GROSIR','SWALAYAN','KIOS','STAND']);
