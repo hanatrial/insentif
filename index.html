@@ -5311,7 +5311,10 @@ function isTea(name, merek){
   return merek === 'NUTRISARI' && n.includes('TEA') && n.includes('PLS');
 }
 function isSwiss(name){ const n = name.toUpperCase(); return n.includes('HILO SWISS CHOCOLATE PLS') || n.includes('HILO DRINK SWISS CHOCOLATE PLS'); }
-function isSchool(name, group1){ return name.toUpperCase().includes('HILO SCHOOL') && String(group1 || '').trim().toUpperCase() === 'TRADITIONAL'; }
+// Hilo School = hanya varian PLS (sachet/renceng); beda gramasi (27g/30g/dst) tetap 1 item. Varian GUS (8GUS) dan box/RTD tidak ikut.
+function schoolNama(name){ return String(name || '').toUpperCase().replace(/HI\s+LO/g, 'HILO').replace(/\s+/g, ' '); }
+function isSchoolPls(name){ const n = schoolNama(name); return n.includes('HILO SCHOOL') && /\bPLS\b/.test(n) && !/\bGUS\b|\d+GUS/.test(n); }
+function isSchool(name, group1){ return isSchoolPls(name) && String(group1 || '').trim().toUpperCase() === 'TRADITIONAL'; }
 
 let rawData = [];
 
@@ -6325,8 +6328,9 @@ function calcOktoberResults(branch){
     if(isSwiss(barang)){ addTo(sets.okSwiss, sales, toko); if(inOkt) addTo(sets.okSwissOkt, sales, toko); }
     if(isSchool(barang, isTrad ? 'TRADITIONAL' : '')){ addTo(sets.okSchool, sales, toko); if(inOkt) addTo(sets.okSchoolOkt, sales, toko); }
     if(isTea(barang, merek)){ addTo(sets.okTea, sales, toko); if(inOkt) addTo(sets.okTeaOkt, sales, toko); }
-    if(n.includes('HILO SCHOOL COKELAT SUSU PLS')) addTo(sets.okSchoolCok, sales, toko);
-    if(n.includes('HILO SCHOOL VANILLA SUSU PLS')) addTo(sets.okSchoolVan, sales, toko);
+    const ns = schoolNama(barang), schoolPls = isSchoolPls(barang);
+    if(schoolPls && /COK[EO]?LAT/.test(ns)) addTo(sets.okSchoolCok, sales, toko);
+    if(schoolPls && ns.includes('VANILLA')) addTo(sets.okSchoolVan, sales, toko);
     if(n.includes('HILO 3IN1 COKLAT BELGIA PLS') || n.includes('HILO ACT BELGIAN CHOCOLATE PLS')) addTo(sets.okTeen, sales, toko);
 
     if(merek === 'NUTRISARI' && isTrad){
