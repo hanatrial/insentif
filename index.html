@@ -5176,7 +5176,9 @@ function calcRoMango(branch){
   salesList.forEach(s=>{ res.all[s] = all[s] ? all[s].size : 0; res.nov[s] = nov[s] ? nov[s].size : 0; });
   return res;
 }
+const MANGO_CAIR_NOVEMBER = false;   // insentif EA Milky Mango tidak dicairkan di November: tidak ditampilkan di bawah angka dan tidak masuk Total November
 function roMangoNote(results, s){
+  if(!MANGO_CAIR_NOVEMBER) return '';
   const nov = (results.ndMangoNov && results.ndMangoNov[s]) || 0, all = (results.ndMango && results.ndMango[s]) || 0;
   const ins = nov >= RO_MANGO.target ? RO_MANGO.insentifNov : (all >= RO_MANGO.target ? RO_MANGO.insentifDes : 0);
   return ins ? `<div style="font-weight:bold;color:#067647;font-size:12px;">Rp ${ins.toLocaleString('id-ID')}</div>` : '';
@@ -5191,7 +5193,7 @@ function novemberSummary(results, salesList, raport){
       .reduce((acc, p)=>acc + (parseInt(String(p.insentif).replace(/[.,]/g, ''), 10) || 0), 0);
     const mt5 = mt5Cfg && mt5Cfg.target > 0 && g(OKTOBER_MT5.id) >= mt5Cfg.target ? mt5Cfg.nominal : 0;
     const nov = (results.ndMangoNov && results.ndMangoNov[s]) || 0, all = g(RO_MANGO.id);
-    const mango = nov >= RO_MANGO.target ? RO_MANGO.insentifNov : (all >= RO_MANGO.target ? RO_MANGO.insentifDes : 0);
+    const mango = !MANGO_CAIR_NOVEMBER ? 0 : (nov >= RO_MANGO.target ? RO_MANGO.insentifNov : (all >= RO_MANGO.target ? RO_MANGO.insentifDes : 0));
     const rap = raport[s].nominal;
     out[s] = { rap, varian, mt5, mango, total: rap + varian + mt5 + mango };
   });
