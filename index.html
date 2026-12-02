@@ -5257,61 +5257,87 @@ function calcDesember(branch){
   res.ndMango = mg.all; res.ndMangoNov = mg.nov;
   return res;
 }
-function renderDesember(){
-  const scope = (Object.values(OKTOBER_TARGET_CABANG).find(c=>c.branches.includes(currentBranch)) || { branches:[currentBranch] }).branches;
+function desScope(branch){
+  return (Object.values(OKTOBER_TARGET_CABANG).find(c=>c.branches.includes(branch)) || { branches:[branch] }).branches;
+}
+// Target cabang (SPV) Desember: per program target cabang, ach total cabang, dan nominal insentif SPV
+function desemberSpv(scope){
   const resBy = {}; scope.forEach(b=>{ resBy[b] = calcDesember(b); });
-  const salesList = getSalesList(), res = resBy[currentBranch];
   const nSales = scope.reduce((a, b)=>a + OKTOBER_SALES[b].length, 0);
   const sumAll = id=>scope.reduce((a, b)=>a + OKTOBER_SALES[b].reduce((x, s)=>x + ((resBy[b][id] && resBy[b][id][s]) || 0), 0), 0);
-  const rp = n=>'Rp ' + n.toLocaleString('id-ID');
+  const M = DES_MANGO, mt = M.spvTargetPerSales * nSales, novT = sumAll('ndMangoNov'), allT = sumAll('ndMango');
+  const rows = [{ title:M.title, target:mt, ach:allT, ins: RO_MANGO_SPV_LOCK.includes(scope[0]) || novT >= mt ? M.spvNov : (allT >= mt ? M.spvDes : 0) }];
+  DES_PROGRAMS.forEach(p=>{
+    const tgt = Math.round(DES_SPV_PCT * p.target * nSales), tot = sumAll(p.id);
+    rows.push({ title:p.title, target:tgt, ach:tot, ins: tot >= tgt ? p.spv : 0 });
+  });
+  return { resBy, nSales, rows };
+}
+const desRp = n=>'Rp ' + n.toLocaleString('id-ID');
+const desBar = p_=>{ const w = Math.max(0, Math.min(p_, 100)); return `<td class="bar-cell"><div class="bar-wrap"><div class="bar-bg"><div class="bar-fill" style="width:${w}%"></div></div><span class="bar-label">${p_}%</span></div></td>`; };
+
+function renderDesember(){
+  const scope = desScope(currentBranch), sp = desemberSpv(scope);
+  const salesList = getSalesList(), res = sp.resBy[currentBranch];
   const table = document.getElementById('mainTable');
   table.className = '';
   table.innerHTML = '<caption>Program Insentif Desember</caption>';
-  const bar = p_=>{ const w = Math.max(0, Math.min(p_, 100)); return `<td class="bar-cell"><div class="bar-wrap"><div class="bar-bg"><div class="bar-fill" style="width:${w}%"></div></div><span class="bar-label">${p_}%</span></div></td>`; };
   const title = t=>{ const tr = table.insertRow(-1); tr.innerHTML = `<td colspan="5" style="background:#0a5c36;color:#fff;font-weight:bold;text-align:left;">${t}</td>`; };
   const head = ()=>{ const tr = table.insertRow(-1); tr.innerHTML = '<th>Nama Salesman</th><th>Target</th><th>Ach</th><th>%Ach</th><th>Insentif Sales</th>'; };
   const row = (name, target, achHtml, p_, ins, bold)=>{
     const tr = table.insertRow(-1);
     if(bold){ tr.style.background = '#eef3ea'; tr.className = 'tot-row'; }
-    tr.innerHTML = `<td class="nama"${bold ? ' style="color:#000;"' : ''}>${name}</td><td${bold ? ' style="font-weight:bold;"' : ''}>${target}</td><td${bold ? ' style="font-weight:bold;"' : ''}>${achHtml}</td>${bar(p_)}<td style="font-weight:bold;white-space:nowrap;">${ins}</td>`;
+    tr.innerHTML = `<td class="nama"${bold ? ' style="color:#000;"' : ''}>${name}</td><td${bold ? ' style="font-weight:bold;"' : ''}>${target}</td><td${bold ? ' style="font-weight:bold;"' : ''}>${achHtml}</td>${desBar(p_)}<td style="font-weight:bold;white-space:nowrap;">${ins}</td>`;
   };
+  // Gorontalo tidak punya tab Target Cabang: baris TOTAL CABANG (termasuk nominal SPV) tampil di bawah tiap program. Makassar/Bulukumba: nominal SPV hanya di tab Target Cabang.
+  const cabangRow = i=>{ if(currentBranch === 'Gorontalo'){ const x = sp.rows[i]; row('TOTAL CABANG', x.target, x.ach, pct(x.ach, x.target), x.ins ? desRp(x.ins) : '-', true); } };
   const sumSales = {}; salesList.forEach(s=>{ sumSales[s] = 0; });
-  let sumSpv = 0;
 
   // RO NS Milky Mango (hanya nominal insentif yang terkunci)
-  const M = DES_MANGO, spvTarget = M.spvTargetPerSales * nSales;
-  title(`${M.title} &bull; ${M.periode} &bull; Sales ${rp(M.salesNov)} (1 bln, cair Des) / ${rp(M.salesDes)} (2 bln) &bull; SPV ${rp(M.spvNov)} / ${rp(M.spvDes)}`);
+  const M = DES_MANGO;
+  title(`${M.title} &bull; ${M.periode} &bull; Sales ${desRp(M.salesNov)} (1 bln, cair Des) / ${desRp(M.salesDes)} (2 bln)`);
   head();
   salesList.forEach(s=>{
     const nov = res.ndMangoNov[s] || 0, all = res.ndMango[s] || 0;
     const kunci = RO_MANGO_LOCK_INS.includes(s);
     const ins = kunci || nov >= M.target ? M.salesNov : (all >= M.target ? M.salesDes : 0);
     sumSales[s] += ins;
-    row(s, M.target, `${all}${kunci ? '<div style="font-size:11px;color:#667085;">nominal terkunci</div>' : ''}`, pct(all, M.target), ins ? rp(ins) : '-');
+    row(s, M.target, `${all}${kunci ? '<div style="font-size:11px;color:#667085;">nominal terkunci</div>' : ''}`, pct(all, M.target), ins ? desRp(ins) : '-');
   });
-  const novTot = sumAll('ndMangoNov'), allTot = sumAll('ndMango');
-  const spvIns = RO_MANGO_SPV_LOCK.includes(scope[0]) || novTot >= spvTarget ? M.spvNov : (allTot >= spvTarget ? M.spvDes : 0);
-  sumSpv += spvIns;
-  row('SPV (Total ' + scope.join(' + ') + ')', spvTarget, allTot, pct(allTot, spvTarget), spvIns ? rp(spvIns) : '-', true);
+  cabangRow(0);
 
-  DES_PROGRAMS.forEach(p=>{
-    title(`${p.title} &bull; ${p.periode} &bull; Sales ${rp(p.sales)} / SPV ${rp(p.spv)}`);
+  DES_PROGRAMS.forEach((p, i)=>{
+    title(`${p.title} &bull; ${p.periode} &bull; Sales ${desRp(p.sales)}`);
     head();
     salesList.forEach(s=>{
       const ach = (res[p.id] && res[p.id][s]) || 0, ins = ach >= p.target ? p.sales : 0;
       sumSales[s] += ins;
-      row(s, p.target, ach, pct(ach, p.target), ins ? rp(ins) : '-');
+      row(s, p.target, ach, pct(ach, p.target), ins ? desRp(ins) : '-');
     });
-    const tgt = Math.round(DES_SPV_PCT * p.target * nSales), tot = sumAll(p.id), sIns = tot >= tgt ? p.spv : 0;
-    sumSpv += sIns;
-    row('SPV (Total ' + scope.join(' + ') + ')', tgt, tot, pct(tot, tgt), sIns ? rp(sIns) : '-', true);
+    cabangRow(i + 1);
   });
 
   title('Ringkasan: Total Insentif Desember');
   const th = table.insertRow(-1); th.innerHTML = '<th colspan="2">Nama Salesman</th><th colspan="3">Total Insentif</th>';
-  salesList.forEach(s=>{ const tr = table.insertRow(-1); tr.innerHTML = `<td class="nama" colspan="2">${s}</td><td colspan="3" style="text-align:right;font-weight:bold;">${rp(sumSales[s])}</td>`; });
+  salesList.forEach(s=>{ const tr = table.insertRow(-1); tr.innerHTML = `<td class="nama" colspan="2">${s}</td><td colspan="3" style="text-align:right;font-weight:bold;">${desRp(sumSales[s])}</td>`; });
+  document.getElementById('status').textContent = rawData.length ? `Selesai menghitung dari ${rawData.length} baris data (Desember).` : '';
+}
+
+// Tab Target Cabang (Makassar + Bulukumba) untuk Desember: target cabang, ach, dan nominal insentif SPV
+function renderDesemberTargetCabang(){
+  const scope = OKTOBER_TARGET_CABANG.Makassar.branches, sp = desemberSpv(scope);
+  const table = document.getElementById('mainTable');
+  table.className = '';
+  table.innerHTML = `<caption>Target Cabang Desember (${scope.join(' + ')})</caption>`;
+  const h = table.insertRow(-1); h.innerHTML = '<th>Program Insentif</th><th>Target Cabang</th><th>Ach Cabang</th><th>%Ach</th><th>Insentif SPV</th>';
+  let tot = 0;
+  sp.rows.forEach(x=>{
+    tot += x.ins;
+    const tr = table.insertRow(-1);
+    tr.innerHTML = `<td class="nama">${x.title}</td><td>${x.target}</td><td>${x.ach}</td>${desBar(pct(x.ach, x.target))}<td style="font-weight:bold;white-space:nowrap;">${x.ins ? desRp(x.ins) : '-'}</td>`;
+  });
   const tr = table.insertRow(-1); tr.style.background = '#eef3ea'; tr.className = 'tot-row';
-  tr.innerHTML = `<td class="nama" colspan="2" style="color:#000;">SPV (${scope.join(' + ')})</td><td colspan="3" style="text-align:right;font-weight:bold;">${rp(sumSpv)}</td>`;
+  tr.innerHTML = `<td class="nama" style="color:#000;" colspan="4">Total Insentif SPV</td><td style="font-weight:bold;white-space:nowrap;">${desRp(tot)}</td>`;
   document.getElementById('status').textContent = rawData.length ? `Selesai menghitung dari ${rawData.length} baris data (Desember).` : '';
 }
 
@@ -6346,16 +6372,8 @@ function closeTokoModal(){
   document.getElementById('tokoModalOverlay').classList.add('hidden');
 }
 
-// Desember: program belum ditetapkan, tampilan dikosongkan dulu
-function renderDesemberKosong(){
-  const table = document.getElementById('mainTable');
-  table.className = '';
-  table.innerHTML = '<caption>Program Insentif Desember</caption><tr><td style="padding:24px; text-align:center; color:#667085;">Belum ada program insentif Desember.</td></tr>';
-  document.getElementById('status').textContent = '';
-}
-
 function compute(){
-  if(insentifViewMonth === 'Desember'){ if(currentBranch === 'TargetCabang') renderDesemberKosong(); else renderDesember(); return; }
+  if(insentifViewMonth === 'Desember'){ if(currentBranch === 'TargetCabang') renderDesemberTargetCabang(); else renderDesember(); return; }
   if(currentBranch === 'TargetCabang'){ computeTargetCabang(); return; }
   if(currentBranch === 'SehatIndah'){ computeSehatIndah(); return; }
   if(currentBranch === 'TokoPareto'){ computeSehatPareto(); return; }
