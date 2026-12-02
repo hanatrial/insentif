@@ -5319,8 +5319,17 @@ function renderDesember(){
       const bonus = ach >= p.target && rankIns[rank - 1] ? rankIns[rank - 1] : 0;
       sumSales[s] += base + bonus;
       const insHtml = (base + bonus) ? desRp(base + bonus) + (bonus ? `<div style="font-size:11px;color:#667085;">${desRp(base)} + rank ${rank} ${desRp(bonus)}</div>` : '') : '-';
-      row(s, p.target, ach + (rankIns.length && ach >= p.target ? `<div style="font-size:11px;color:#667085;">rank ${rank}</div>` : ''), pct(ach, p.target), insHtml);
+      row(s, p.target, ach + (rankIns.length && ach > 0 ? `<div style="font-size:11px;color:#667085;">rank ${rank}${ach >= p.target ? '' : ' (belum tembus target)'}</div>` : ''), pct(ach, p.target), insHtml);
     });
+    if(rankIns.length){
+      // cuplikan ranking: urut Ach, seri sama rank
+      const urut = salesList.filter(x=>achOf(x) > 0).sort((a, b)=>achOf(b) - achOf(a));
+      const tr = table.insertRow(-1);
+      tr.innerHTML = `<td colspan="5" style="background:#fff8e1;text-align:left;"><b>Ranking EA 6 Renteng Matcha</b>` + (urut.length ? urut.map(x=>{
+        const a = achOf(x), r = 1 + salesList.filter(y=>achOf(y) > a).length, b = a >= p.target && rankIns[r - 1] ? rankIns[r - 1] : 0;
+        return `<div>#${r} ${x} &bull; ${a} toko &bull; ${b ? '+' + desRp(b) : (a >= p.target ? 'tanpa bonus' : 'belum tembus target')}</div>`;
+      }).join('') : '<div style="color:#667085;">Belum ada transaksi Matcha di Desember.</div>') + '</td>';
+    }
     cabangRow(i + 1);
   });
 
