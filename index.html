@@ -5170,9 +5170,8 @@ function calcRoMango(branch){
   });
   const res = { all:{}, nov:{} };
   salesList.forEach(s=>{
-    const lock = RO_MANGO_LOCK[s];
-    if(lock === undefined){ res.all[s] = all[s] ? all[s].size : 0; res.nov[s] = nov[s] ? nov[s].size : 0; return; }
-    res.nov[s] = lock; res.all[s] = lock;   // nilai terkunci, tidak dihitung ulang dari data
+    const adj = RO_MANGO_ADJ[s] || 0;
+    res.all[s] = (all[s] ? all[s].size : 0) + adj; res.nov[s] = (nov[s] ? nov[s].size : 0) + adj;
   });
   return res;
 }
@@ -5204,12 +5203,12 @@ function novemberSummaryCell(t){
   return f(t.total);
 }
 const RO_MANGO_INS = 'Rp 1.000.000 (100 s.d. Nov) / Rp 250.000 (100 di Des)';
-// ANGKA RO MILKY MANGO NOVEMBER DIKUNCI (closing 30 Nov 2026, toko unik per sales). JANGAN DIUBAH LAGI.
-const RO_MANGO_LOCK = {
-  'DIAN FARADILA':101, 'JUSTANG':100, 'RINALDI':108, 'SYAHRUL (NFI)':103, 'WAHYUDDIN ABU':105, 'YOHANES BUDIYANTO':114, 'THORIQ DG RUPPA':104,
-  'ERWIN SABAR':114, 'HABRIYANTO':102,
-  'RANDI HASAN':105, 'MOHAMAD FEBRIYANTO HAMID':53, 'MUHAMMAD SUGIARTO':84, 'ISMAIL KODJI':111
-};
+// Penyesuaian manual EA/RO Milky Mango (toko tambahan di luar data): ditambahkan ke angka Nov dan Nov-Des
+const RO_MANGO_ADJ = { 'RANDI HASAN':6, 'ISMAIL KODJI':3 };
+// NOMINAL insentif RO Milky Mango TERKUNCI (Rp1.000.000, cair Desember) untuk sales yang sudah capai 100 di November. JANGAN DIUBAH LAGI.
+const RO_MANGO_LOCK_INS = ['DIAN FARADILA', 'JUSTANG', 'RINALDI', 'SYAHRUL (NFI)', 'WAHYUDDIN ABU', 'YOHANES BUDIYANTO', 'THORIQ DG RUPPA', 'ERWIN SABAR', 'HABRIYANTO', 'RANDI HASAN', 'ISMAIL KODJI'];
+// SPV yang sudah capai target di November (Rp1.000.000 terkunci): Makassar+Bulukumba dan Gorontalo, kunci = cabang pertama dalam scope
+const RO_MANGO_SPV_LOCK = ['Makassar', 'Gorontalo'];
 // ===== Desember: Makassar, Bulukumba, Gorontalo =====
 // RO NS Milky Mango (Nov-Des, target 100): ach 1 bulan (s.d. Nov) Sales Rp1.000.000 (cair Desember), SPV Rp1.000.000; ach 2 bulan Sales Rp250.000, SPV Rp350.000. Target SPV = 90 x jml salesman GT.
 // 3 program EA Desember: Sales dapat nominal bila ach >= target; SPV dapat bila total ach >= 90% x target x jml salesman GT.
@@ -5279,18 +5278,19 @@ function renderDesember(){
   const sumSales = {}; salesList.forEach(s=>{ sumSales[s] = 0; });
   let sumSpv = 0;
 
-  // RO NS Milky Mango (angka November terkunci)
+  // RO NS Milky Mango (hanya nominal insentif yang terkunci)
   const M = DES_MANGO, spvTarget = M.spvTargetPerSales * nSales;
   title(`${M.title} &bull; ${M.periode} &bull; Sales ${rp(M.salesNov)} (1 bln, cair Des) / ${rp(M.salesDes)} (2 bln) &bull; SPV ${rp(M.spvNov)} / ${rp(M.spvDes)}`);
   head();
   salesList.forEach(s=>{
     const nov = res.ndMangoNov[s] || 0, all = res.ndMango[s] || 0;
-    const ins = nov >= M.target ? M.salesNov : (all >= M.target ? M.salesDes : 0);
+    const kunci = RO_MANGO_LOCK_INS.includes(s);
+    const ins = kunci || nov >= M.target ? M.salesNov : (all >= M.target ? M.salesDes : 0);
     sumSales[s] += ins;
-    row(s, M.target, `${all}<div style="font-size:11px;color:#667085;">terkunci</div>`, pct(all, M.target), ins ? rp(ins) : '-');
+    row(s, M.target, `${all}${kunci ? '<div style="font-size:11px;color:#667085;">nominal terkunci</div>' : ''}`, pct(all, M.target), ins ? rp(ins) : '-');
   });
   const novTot = sumAll('ndMangoNov'), allTot = sumAll('ndMango');
-  const spvIns = novTot >= spvTarget ? M.spvNov : (allTot >= spvTarget ? M.spvDes : 0);
+  const spvIns = RO_MANGO_SPV_LOCK.includes(scope[0]) || novTot >= spvTarget ? M.spvNov : (allTot >= spvTarget ? M.spvDes : 0);
   sumSpv += spvIns;
   row('SPV (Total ' + scope.join(' + ') + ')', spvTarget, allTot, pct(allTot, spvTarget), spvIns ? rp(spvIns) : '-', true);
 
