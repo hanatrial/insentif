@@ -5179,10 +5179,7 @@ function calcRoMango(branch){
   salesList.forEach(s=>{
     const lock = RO_MANGO_LOCK[s];
     if(lock === undefined){ res.all[s] = all[s] ? all[s].size : 0; res.nov[s] = nov[s] ? nov[s].size : 0; return; }
-    // angka November terkunci; Desember = toko baru yang belum ada di data November (shortcut: kalau data November sudah tidak ada di cloud, toko November yang order lagi di Desember ikut terhitung)
-    const novSet = nov[s] || new Set();
-    let baru = 0; (all[s] || new Set()).forEach(t=>{ if(!novSet.has(t)) baru++; });
-    res.nov[s] = lock; res.all[s] = lock + baru;
+    res.nov[s] = lock; res.all[s] = lock;   // nilai terkunci, tidak dihitung ulang dari data
   });
   return res;
 }
@@ -5230,10 +5227,12 @@ const DES_PROGRAMS = [
   { id:'dsNs7', title:'Insentif EA NS 7 Varian', periode:'Desember', target:40, sales:500000, spv:750000 }
 ];
 const DES_SPV_PCT = 0.9;
-// 1 karton Hilo Matcha PLS = 8 renceng (8RX10SX20G); sachet = 1/10 renceng
-function matchaRenceng(jml, satuan){
+// Hilo Matcha PLS: kemasan 8 atau 12 renceng per karton (8RX... / 12RX...); sachet = 1/10 renceng
+function matchaRenceng(jml, satuan, nama){
   const q = Number(jml) || 0, u = String(satuan || '').trim().toUpperCase();
-  if(/^(CRT|CTN|KTN|KARTON|CT)$/.test(u)) return q * 8;
+  const m = String(nama || '').toUpperCase().match(/(\d+)\s*RX/) || String(nama || '').match(/\b1\/(\d+)\//);
+  const isi = m ? Number(m[1]) : 8;
+  if(/^(CRT|CTN|KTN|KARTON|CT)$/.test(u)) return q * isi;
   if(/^(PC|PCS|PCS\.|PAK|PACK|POUCH|SACHET|SCH|BKS|BUNGKUS)$/.test(u)) return q / 10;
   return q;
 }
@@ -5248,12 +5247,12 @@ function calcDesember(branch){
     if(!barang || !d || d < rDes[0] || d > rDes[1]) return;
     const key = sales + '|' + String(field(r, 'Ship To', 'ShipTo') || field(r, 'Perusahaan'));
     const n = String(barang).toUpperCase().replace(/HI\s+LO/g, 'HILO');
-    if(n.includes('HILO') && n.includes('MATCHA') && /\bPLS\b/.test(n)) matcha[key] = (matcha[key] || 0) + matchaRenceng(field(r, 'Jml', 'Jumlah'), field(r, 'Satuan', 'Unit'));
+    if(n.includes('HILO') && n.includes('MATCHA') && /\bPLS\b/.test(n)) matcha[key] = (matcha[key] || 0) + matchaRenceng(field(r, 'Jml', 'Jumlah'), field(r, 'Satuan', 'Unit'), n);
     if(n.includes('MILKY MANGO') && n.includes('PLS')) (mmmo[key] = mmmo[key] || new Set()).add('MM');
     if(n.includes('MILKY ORANGE') && n.includes('PLS')) (mmmo[key] = mmmo[key] || new Set()).add('MO');
     if(field(r, 'Merek') === 'NUTRISARI' && String(field(r, 'Group1Barang', 'Group 1Barang') || '').trim().toUpperCase() === 'TRADITIONAL'){
       const v = itemGroupKompetisi(barang, branch);
-      if(v) (ns7[key] = ns7[key] || new Set()).add(v);
+      if(v && !(branch === 'Makassar' && v === 'MELON')) (ns7[key] = ns7[key] || new Set()).add(v);
     }
   });
   const res = { dsMatcha:{}, dsMmMo:{}, dsNs7:{} };
@@ -5295,7 +5294,7 @@ function renderDesember(){
     const nov = res.ndMangoNov[s] || 0, all = res.ndMango[s] || 0;
     const ins = nov >= M.target ? M.salesNov : (all >= M.target ? M.salesDes : 0);
     sumSales[s] += ins;
-    row(s, M.target, `${all}<div style="font-size:11px;color:#667085;">Nov: ${nov} (terkunci)</div>`, pct(all, M.target), ins ? rp(ins) : '-');
+    row(s, M.target, `${all}<div style="font-size:11px;color:#667085;">terkunci</div>`, pct(all, M.target), ins ? rp(ins) : '-');
   });
   const novTot = sumAll('ndMangoNov'), allTot = sumAll('ndMango');
   const spvIns = novTot >= spvTarget ? M.spvNov : (allTot >= spvTarget ? M.spvDes : 0);
