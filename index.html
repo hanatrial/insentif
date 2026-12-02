@@ -122,7 +122,7 @@
     body { background:#f6f7f9; font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color:#101828; -webkit-font-smoothing: antialiased; }
     .toolbar { background:#fff; border:1px solid #eaecf0; border-radius:12px; box-shadow:0 1px 2px rgba(16,24,40,.05); }
     .toolbar button { border-radius:8px; font-weight:600; }
-    #btn-Makassar, #btn-Bulukumba, #btn-Gorontalo, #btn-SehatIndah, #btn-TargetCabang, #btn-TokoPareto, #btn-SHIGorontalo, #btn-BSP, #btn-tokoMT, #btn-totalTarget, #btn-month-Oktober, #btn-month-November { background:#f2f4f7 !important; color:#344054 !important; box-shadow:none !important; }
+    #btn-Makassar, #btn-Bulukumba, #btn-Gorontalo, #btn-SehatIndah, #btn-TargetCabang, #btn-TokoPareto, #btn-SHIGorontalo, #btn-BSP, #btn-tokoMT, #btn-totalTarget, #btn-month-Oktober, #btn-month-November, #btn-month-Desember { background:#f2f4f7 !important; color:#344054 !important; box-shadow:none !important; }
     .toolbar button.branch-active { background:#0a5c36 !important; color:#fff !important; box-shadow:none !important; }
     #status { font-size:12px; font-weight:600; }
     .table-wrap { background:#fff; border:1px solid #eaecf0; border-radius:12px; box-shadow:0 1px 3px rgba(16,24,40,.08); }
@@ -208,6 +208,7 @@
   <span style="font-size:13px; font-weight:bold;">Bulan:</span>
   <button id="btn-month-Oktober" onclick="switchInsentifMonth('Oktober')">Oktober</button>
   <button id="btn-month-November" class="branch-active" onclick="switchInsentifMonth('November')">November</button>
+  <button id="btn-month-Desember" onclick="switchInsentifMonth('Desember')">Desember</button>
 </div>
 
 <div id="bspUploadRow" class="toolbar hidden">
@@ -5075,6 +5076,7 @@ async function login(user){
   currentDashboardMonth = 'November';   // dashboard hanya mengambil data bulan yang dipilih (per bulan, lihat inDashboardMonth)
   insentifViewMonth = 'November';
   document.getElementById('btn-month-Oktober').classList.remove('branch-active');
+  document.getElementById('btn-month-Desember').classList.remove('branch-active');
   document.getElementById('btn-month-November').classList.add('branch-active');
   if(!isDashboard){ hideAchSlider(); hideSalesFilter(); }
   ['tokoMT','BSP','totalTarget','SHIGorontalo'].forEach(id=>{
@@ -5102,9 +5104,10 @@ function getSalesList(){
 function switchInsentifMonth(month){
   document.getElementById('btn-month-Oktober').classList.toggle('branch-active', month === 'Oktober');
   document.getElementById('btn-month-November').classList.toggle('branch-active', month === 'November');
+  document.getElementById('btn-month-Desember').classList.toggle('branch-active', month === 'Desember');
   if(currentMode !== 'dashboard'){
     insentifViewMonth = month;
-    if(rawData.length) compute();
+    if(rawData.length || month === 'Desember') compute();
     return;
   }
   currentDashboardMonth = month;
@@ -6254,7 +6257,16 @@ function closeTokoModal(){
   document.getElementById('tokoModalOverlay').classList.add('hidden');
 }
 
+// Desember: program belum ditetapkan, tampilan dikosongkan dulu
+function renderDesemberKosong(){
+  const table = document.getElementById('mainTable');
+  table.className = '';
+  table.innerHTML = '<caption>Program Insentif Desember</caption><tr><td style="padding:24px; text-align:center; color:#667085;">Belum ada program insentif Desember.</td></tr>';
+  document.getElementById('status').textContent = '';
+}
+
 function compute(){
+  if(insentifViewMonth === 'Desember'){ renderDesemberKosong(); return; }
   if(currentBranch === 'TargetCabang'){ computeTargetCabang(); return; }
   if(currentBranch === 'SehatIndah'){ computeSehatIndah(); return; }
   if(currentBranch === 'TokoPareto'){ computeSehatPareto(); return; }
