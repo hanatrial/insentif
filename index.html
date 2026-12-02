@@ -5219,6 +5219,8 @@ const DES_PROGRAMS = [
   { id:'dsNs7', title:'Insentif EA NS 7 Varian', periode:'Desember', target:40, sales:500000, spv:750000 }
 ];
 const DES_SPV_PCT = 0.9;
+// Ranking EA 6 Renteng Matcha (tambahan di luar insentif Rp250.000), per cabang, urut Ach EA Matcha; hanya yang tembus target. Seri = rank sama, dua-duanya dapat.
+const DES_RANK = { Makassar:[1000000, 750000, 500000], Bulukumba:[500000], Gorontalo:[750000, 500000] };
 // Hilo Matcha PLS: kemasan 8 atau 12 renceng per karton (8RX... / 12RX...); sachet = 1/10 renceng
 function matchaRenceng(jml, satuan, nama){
   const q = Number(jml) || 0, u = String(satuan || '').trim().toUpperCase();
@@ -5307,12 +5309,17 @@ function renderDesember(){
   cabangRow(0);
 
   DES_PROGRAMS.forEach((p, i)=>{
-    title(`${p.title} &bull; ${p.periode} &bull; Sales ${desRp(p.sales)}`);
+    const rankIns = p.id === 'dsMatcha' ? (DES_RANK[currentBranch] || []) : [];
+    title(`${p.title} &bull; ${p.periode} &bull; Sales ${desRp(p.sales)}` + (rankIns.length ? ' &bull; Ranking: ' + rankIns.map((n, k)=>'#' + (k + 1) + ' +' + desRp(n)).join(', ') : ''));
     head();
+    const achOf = s=>(res[p.id] && res[p.id][s]) || 0;
     salesList.forEach(s=>{
-      const ach = (res[p.id] && res[p.id][s]) || 0, ins = ach >= p.target ? p.sales : 0;
-      sumSales[s] += ins;
-      row(s, p.target, ach, pct(ach, p.target), ins ? desRp(ins) : '-');
+      const ach = achOf(s), base = ach >= p.target ? p.sales : 0;
+      const rank = 1 + salesList.filter(x=>achOf(x) > ach).length;
+      const bonus = ach >= p.target && rankIns[rank - 1] ? rankIns[rank - 1] : 0;
+      sumSales[s] += base + bonus;
+      const insHtml = (base + bonus) ? desRp(base + bonus) + (bonus ? `<div style="font-size:11px;color:#667085;">${desRp(base)} + rank ${rank} ${desRp(bonus)}</div>` : '') : '-';
+      row(s, p.target, ach + (rankIns.length && ach >= p.target ? `<div style="font-size:11px;color:#667085;">rank ${rank}</div>` : ''), pct(ach, p.target), insHtml);
     });
     cabangRow(i + 1);
   });
