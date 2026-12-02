@@ -5291,8 +5291,8 @@ function renderDesember(){
     if(bold){ tr.style.background = '#eef3ea'; tr.className = 'tot-row'; }
     tr.innerHTML = `<td class="nama"${bold ? ' style="color:#000;"' : ''}>${name}</td><td${bold ? ' style="font-weight:bold;"' : ''}>${target}</td><td${bold ? ' style="font-weight:bold;"' : ''}>${achHtml}</td>${desBar(p_)}<td style="font-weight:bold;white-space:nowrap;">${ins}</td>`;
   };
-  // Gorontalo tidak punya tab Target Cabang: baris TOTAL CABANG (termasuk nominal SPV) tampil di bawah tiap program. Makassar/Bulukumba: nominal SPV hanya di tab Target Cabang.
-  const cabangRow = i=>{ if(currentBranch === 'Gorontalo'){ const x = sp.rows[i]; row('TOTAL CABANG', x.target, x.ach, pct(x.ach, x.target), x.ins ? desRp(x.ins) : '-', true); } };
+  // Gorontalo: baris TOTAL CABANG (target, ach, %) tanpa nominal SPV. Makassar/Bulukumba: nominal SPV hanya di tab Target Cabang.
+  const cabangRow = i=>{ if(currentBranch === 'Gorontalo'){ const x = sp.rows[i]; row('TOTAL CABANG', x.target, x.ach, pct(x.ach, x.target), '', true); } };
   const sumSales = {}; salesList.forEach(s=>{ sumSales[s] = 0; });
 
   // RO NS Milky Mango (hanya nominal insentif yang terkunci)
