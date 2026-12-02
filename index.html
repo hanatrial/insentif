@@ -173,7 +173,6 @@
   <h2>Pilih Cabang</h2>
   <button class="login-option" onclick="login('Irfan')">Irfan (Makassar)</button>
   <button class="login-option" onclick="login('Teddy')">Teddy (Gorontalo)</button>
-  <button class="login-option" onclick="login('Fahri')">Fahri (Sehat Indah)</button>
   <button class="login-option" onclick="login('RKA')">RKA</button>
   <div id="loginError"></div>
 </div>
@@ -197,9 +196,6 @@
   <button id="btn-Bulukumba" onclick="switchBranch('Bulukumba')">Bulukumba</button>
   <button id="btn-TargetCabang" class="hidden" onclick="switchBranch('TargetCabang')">Target Cabang</button>
   <button id="btn-Gorontalo" onclick="switchBranch('Gorontalo')">Gorontalo</button>
-  <button id="btn-SehatIndah" class="hidden" onclick="switchBranch('SehatIndah')">Sehat Indah</button>
-  <button id="btn-TokoPareto" class="hidden" onclick="switchBranch('TokoPareto')">Toko Pareto</button>
-  <button id="btn-SHIGorontalo" class="hidden" onclick="showSHIGorontaloDashboard()" style="background:#888;">SHI Gorontalo</button>
   <button id="btn-tokoMT" class="hidden" onclick="showTokoMTDashboard()" style="background:#888;">Toko MT</button>
   <button id="btn-totalTarget" class="hidden" onclick="showTotalTargetDashboard()" style="background:#888;">Total Target</button>
 </div>
@@ -333,7 +329,6 @@ async function loadDataFromCloud(branch){
 const LOGIN_CONFIG = {
   Irfan: { branches:['Makassar','Bulukumba'] },
   Teddy: { branches:['Gorontalo'] },
-  Fahri: { branches:['SehatIndah'] },
   RKA: { branches:['Makassar','Bulukumba','Gorontalo'], mode:'dashboard' }
 };
 let currentMode = 'insentif';
@@ -360,7 +355,6 @@ const TOTAL_TARGET = {
   'Makassar': { GT: 675000000 },
   'Bulukumba': { GT: 125000000, MT: 60000000 },
   'Gorontalo': { GT: 300000000, MT: 425000000 },
-  'SHI Gorontalo': { GT: 1100000000 },
   'BSP Makassar': { GT: 1000000000 }
 };
 
@@ -5079,18 +5073,18 @@ async function login(user){
   document.getElementById('btn-month-Desember').classList.remove('branch-active');
   document.getElementById('btn-month-November').classList.add('branch-active');
   if(!isDashboard){ hideAchSlider(); hideSalesFilter(); }
-  ['tokoMT','BSP','totalTarget','SHIGorontalo'].forEach(id=>{
+  ['tokoMT','BSP','totalTarget'].forEach(id=>{
     const btn = document.getElementById('btn-' + id);
     btn.classList.toggle('hidden', !isDashboard);
     btn.classList.remove('branch-active');
   });
   document.getElementById('bspUploadRow').classList.add('hidden');
-  ['Makassar','Bulukumba','Gorontalo','SehatIndah','TokoPareto'].forEach(b=>{
+  ['Makassar','Bulukumba','Gorontalo'].forEach(b=>{
     document.getElementById('btn-' + b).classList.toggle('hidden', !cfg.branches.includes(b));
   });
   document.getElementById('btn-TargetCabang').classList.toggle('hidden', isDashboard || !cfg.branches.includes('Makassar'));
   currentBranch = cfg.branches[0];
-  ['Makassar','Bulukumba','Gorontalo','SehatIndah','TokoPareto','TargetCabang'].forEach(b=>{
+  ['Makassar','Bulukumba','Gorontalo','TargetCabang'].forEach(b=>{
     document.getElementById('btn-' + b).classList.toggle('branch-active', b === currentBranch);
   });
   if(isDashboard) await loadDashboardBranch(currentBranch);
@@ -5114,7 +5108,6 @@ function switchInsentifMonth(month){
   if(currentBranch === 'TokoMT') showTokoMTDashboard();
   else if(currentBranch === 'BSP') showBSPDashboard();
   else if(currentBranch === 'TotalTarget') showTotalTargetDashboard();
-  else if(currentBranch === 'TokoPareto') showSHIGorontaloDashboard();
   else loadDashboardBranch(currentBranch);
 }
 function itemGroupKPI(name){
@@ -5896,7 +5889,6 @@ async function showTokoMTDashboard(){
   });
   document.getElementById('btn-BSP').classList.remove('branch-active');
   document.getElementById('btn-totalTarget').classList.remove('branch-active');
-  document.getElementById('btn-SHIGorontalo').classList.remove('branch-active');
   document.getElementById('bspUploadRow').classList.add('hidden');
   document.getElementById('btn-tokoMT').classList.add('branch-active');
   setStatus('⏳ Memuat Dashboard Toko MT...', 'pending');
@@ -6015,7 +6007,6 @@ async function showBSPDashboard(){
   });
   document.getElementById('btn-tokoMT').classList.remove('branch-active');
   document.getElementById('btn-totalTarget').classList.remove('branch-active');
-  document.getElementById('btn-SHIGorontalo').classList.remove('branch-active');
   document.getElementById('btn-BSP').classList.add('branch-active');
   document.getElementById('bspUploadRow').classList.remove('hidden');
   setStatus('⏳ Memuat data BSP dari cloud...', 'pending');
@@ -6058,16 +6049,14 @@ async function showTotalTargetDashboard(){
   });
   document.getElementById('btn-tokoMT').classList.remove('branch-active');
   document.getElementById('btn-BSP').classList.remove('branch-active');
-  document.getElementById('btn-SHIGorontalo').classList.remove('branch-active');
   document.getElementById('bspUploadRow').classList.add('hidden');
   document.getElementById('btn-totalTarget').classList.add('branch-active');
   setStatus('⏳ Memuat Dashboard Total Target...', 'pending');
   try{
-    const [irfanRows, teddyRows, bspRows, shiRows] = await Promise.all([
+    const [irfanRows, teddyRows, bspRows] = await Promise.all([
       loadDataFromCloud('Irfan'),
       loadDataFromCloud('Teddy'),
-      loadDataFromCloud('BSP'),
-      loadDataFromCloud('Fahri').catch(()=>[])
+      loadDataFromCloud('BSP')
     ]);
 
     // BCP (Irfan/Teddy): GT = Group1Barang TRADITIONAL (semua item), MT = Group1Barang MODERN (semua item)
@@ -6098,20 +6087,6 @@ async function showTotalTargetDashboard(){
       });
       return { gt, mt: 0, last };
     }
-    // SHI (Sehat Indah) Gorontalo: target GT = semua produk (Rp1,1 M), tanpa target MT.
-    // Omzet = total DPP (kolom amount ekspor Sehat Indah) pada bulan yang dipilih di toggle.
-    // Baris BONUS/GIMMICK dan sales UMUM tidak dihitung.
-    function sumGT_SHI(rows){
-      let gt = 0, last = null;
-      rows.forEach(r=>{
-        if(isBonusRow(r) || isUmumRow(r)) return;
-        if(!inDashboardMonth(field(r, 'Tgl'))) return;
-        last = lastOf(last, field(r, 'Tgl'));
-        gt += Number(field(r, 'DPP')) || 0;
-      });
-      return { gt, mt: 0, last };
-    }
-
     // Data Irfan cuma berisi Makassar + Bulukumba. Bulukumba hanya 2 sales resmi
     // (Erwin Sabar, Habriyanto) -- selain itu semua dihitung Makassar (termasuk akun
     // non-roster seperti Siti Hapsah/Syaiful Haris yang tetap kontribusi omzet cabang,
@@ -6124,7 +6099,6 @@ async function showTotalTargetDashboard(){
       'Makassar': sumGTMT_BCP(irfanRows, makassarFilter, 'Tgl', 'DPP'),
       'Bulukumba': sumGTMT_BCP(irfanRows, bulukumbaFilter, 'Tgl', 'DPP'),
       'Gorontalo': sumGTMT_BCP(teddyRows, null, 'Tgl', 'DPP'),
-      'SHI Gorontalo': sumGT_SHI(shiRows),
       'BSP Makassar': sumGT_BSP(bspRows, 'Tgl', 'Netto')
     };
 
@@ -6390,12 +6364,12 @@ function compute(){
 
 function switchBranch(branch){
   currentBranch = branch;
-  ['Makassar','Bulukumba','Gorontalo','SehatIndah','TokoPareto','TargetCabang'].forEach(b=>{
+  ['Makassar','Bulukumba','Gorontalo','TargetCabang'].forEach(b=>{
     const btn = document.getElementById('btn-' + b);
     if(btn) btn.classList.toggle('branch-active', b === branch);
   });
   if(currentMode === 'dashboard'){
-    ['tokoMT','BSP','totalTarget','SHIGorontalo'].forEach(id=>{
+    ['tokoMT','BSP','totalTarget'].forEach(id=>{
       const btn = document.getElementById('btn-' + id);
       if(btn) btn.classList.remove('branch-active');
     });
@@ -6645,28 +6619,6 @@ function computeSehatPareto(){
   table.dataset.splitRow = String(Math.floor(table.rows.length / 2));
   showAchSlider();
   showSalesFilter();
-}
-
-// RKA: Toko Pareto SHI Gorontalo (data Fahri/Sehat Indah dari cloud)
-async function showSHIGorontaloDashboard(){
-  currentBranch = 'TokoPareto';
-  ['Makassar','Bulukumba','Gorontalo'].forEach(b=>{
-    const btn = document.getElementById('btn-' + b);
-    if(btn) btn.classList.remove('branch-active');
-  });
-  ['tokoMT','BSP','totalTarget'].forEach(id=>document.getElementById('btn-' + id).classList.remove('branch-active'));
-  document.getElementById('bspUploadRow').classList.add('hidden');
-  document.getElementById('btn-SHIGorontalo').classList.add('branch-active');
-  setStatus('⏳ Memuat Toko Pareto SHI Gorontalo dari cloud...', 'pending');
-  try{
-    rawData = (await loadDataFromCloud('Fahri')).filter(inOktNov);
-    computeSehatPareto();
-    setStatus(`✅ Toko Pareto SHI Gorontalo dimuat (${rawData.length} baris).`, 'ok');
-  }catch(err){
-    rawData = [];
-    computeSehatPareto();
-    setStatus(`❌ GAGAL memuat data SHI Gorontalo: ${err.message}`, 'error');
-  }
 }
 
 // klik nama toko di tabel Toko Pareto: rincian item yang pernah diorder + tanggalnya
