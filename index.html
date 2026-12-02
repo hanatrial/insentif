@@ -5176,7 +5176,14 @@ function calcRoMango(branch){
     if(d <= rNov[1]) (nov[sales] = nov[sales] || new Set()).add(toko);
   });
   const res = { all:{}, nov:{} };
-  salesList.forEach(s=>{ res.all[s] = all[s] ? all[s].size : 0; res.nov[s] = nov[s] ? nov[s].size : 0; });
+  salesList.forEach(s=>{
+    const lock = RO_MANGO_LOCK[s];
+    if(lock === undefined){ res.all[s] = all[s] ? all[s].size : 0; res.nov[s] = nov[s] ? nov[s].size : 0; return; }
+    // angka November terkunci; Desember = toko baru yang belum ada di data November (shortcut: kalau data November sudah tidak ada di cloud, toko November yang order lagi di Desember ikut terhitung)
+    const novSet = nov[s] || new Set();
+    let baru = 0; (all[s] || new Set()).forEach(t=>{ if(!novSet.has(t)) baru++; });
+    res.nov[s] = lock; res.all[s] = lock + baru;
+  });
   return res;
 }
 const MANGO_CAIR_NOVEMBER = false;   // insentif EA Milky Mango tidak dicairkan di November: tidak ditampilkan di bawah angka dan tidak masuk Total November
@@ -5207,6 +5214,115 @@ function novemberSummaryCell(t){
   return f(t.total);
 }
 const RO_MANGO_INS = 'Rp 1.000.000 (100 s.d. Nov) / Rp 250.000 (100 di Des)';
+// ANGKA RO MILKY MANGO NOVEMBER DIKUNCI (closing 30 Nov 2026, toko unik per sales). JANGAN DIUBAH LAGI.
+const RO_MANGO_LOCK = {
+  'DIAN FARADILA':101, 'JUSTANG':100, 'RINALDI':108, 'SYAHRUL (NFI)':103, 'WAHYUDDIN ABU':105, 'YOHANES BUDIYANTO':114, 'THORIQ DG RUPPA':104,
+  'ERWIN SABAR':114, 'HABRIYANTO':102,
+  'RANDI HASAN':105, 'MOHAMAD FEBRIYANTO HAMID':53, 'MUHAMMAD SUGIARTO':84, 'ISMAIL KODJI':111
+};
+// ===== Desember: Makassar, Bulukumba, Gorontalo =====
+// RO NS Milky Mango (Nov-Des, target 100): ach 1 bulan (s.d. Nov) Sales Rp1.000.000 (cair Desember), SPV Rp1.000.000; ach 2 bulan Sales Rp250.000, SPV Rp350.000. Target SPV = 90 x jml salesman GT.
+// 3 program EA Desember: Sales dapat nominal bila ach >= target; SPV dapat bila total ach >= 90% x target x jml salesman GT.
+const DES_MANGO = { id:'ndMango', title:'RO NS Milky Mango', periode:'November - Desember', target:100, salesNov:1000000, spvNov:1000000, salesDes:250000, spvDes:350000, spvTargetPerSales:90 };
+const DES_PROGRAMS = [
+  { id:'dsMatcha', title:'Insentif EA 6 Renteng Matcha', periode:'Desember', target:40, sales:250000, spv:500000 },
+  { id:'dsMmMo', title:'Insentif EA Milky Mango dan Milky Orange (Wajib 2 Varian)', periode:'Desember', target:50, sales:500000, spv:750000 },
+  { id:'dsNs7', title:'Insentif EA NS 7 Varian', periode:'Desember', target:40, sales:500000, spv:750000 }
+];
+const DES_SPV_PCT = 0.9;
+// 1 karton Hilo Matcha PLS = 8 renceng (8RX10SX20G); sachet = 1/10 renceng
+function matchaRenceng(jml, satuan){
+  const q = Number(jml) || 0, u = String(satuan || '').trim().toUpperCase();
+  if(/^(CRT|CTN|KTN|KARTON|CT)$/.test(u)) return q * 8;
+  if(/^(PC|PCS|PCS\.|PAK|PACK|POUCH|SACHET|SCH|BKS|BUNGKUS)$/.test(u)) return q / 10;
+  return q;
+}
+function calcDesember(branch){
+  const salesList = OKTOBER_SALES[branch], rDes = periodRange('Desember');
+  const matcha = {}, mmmo = {}, ns7 = {};
+  rawData.forEach(r=>{
+    const sales = normSales(field(r, 'Nama Sales', 'NamaSales'));
+    if(!salesList.includes(sales) || isBonusRow(r)) return;
+    const barang = field(r, 'Nama Barang', 'NamaBarang');
+    const d = toDate(field(r, 'Tgl'));
+    if(!barang || !d || d < rDes[0] || d > rDes[1]) return;
+    const key = sales + '|' + String(field(r, 'Ship To', 'ShipTo') || field(r, 'Perusahaan'));
+    const n = String(barang).toUpperCase().replace(/HI\s+LO/g, 'HILO');
+    if(n.includes('HILO') && n.includes('MATCHA') && /\bPLS\b/.test(n)) matcha[key] = (matcha[key] || 0) + matchaRenceng(field(r, 'Jml', 'Jumlah'), field(r, 'Satuan', 'Unit'));
+    if(n.includes('MILKY MANGO') && n.includes('PLS')) (mmmo[key] = mmmo[key] || new Set()).add('MM');
+    if(n.includes('MILKY ORANGE') && n.includes('PLS')) (mmmo[key] = mmmo[key] || new Set()).add('MO');
+    if(field(r, 'Merek') === 'NUTRISARI' && String(field(r, 'Group1Barang', 'Group 1Barang') || '').trim().toUpperCase() === 'TRADITIONAL'){
+      const v = itemGroupKompetisi(barang, branch);
+      if(v) (ns7[key] = ns7[key] || new Set()).add(v);
+    }
+  });
+  const res = { dsMatcha:{}, dsMmMo:{}, dsNs7:{} };
+  salesList.forEach(s=>{ res.dsMatcha[s] = 0; res.dsMmMo[s] = 0; res.dsNs7[s] = 0; });
+  const bump = (o, k)=>{ const s = k.split('|')[0]; if(o[s] !== undefined) o[s]++; };
+  Object.keys(matcha).forEach(k=>{ if(matcha[k] >= 6) bump(res.dsMatcha, k); });
+  Object.keys(mmmo).forEach(k=>{ if(mmmo[k].size >= 2) bump(res.dsMmMo, k); });
+  Object.keys(ns7).forEach(k=>{ if(ns7[k].size >= OKTOBER_NS7_THRESHOLD) bump(res.dsNs7, k); });
+  const mg = calcRoMango(branch);
+  res.ndMango = mg.all; res.ndMangoNov = mg.nov;
+  return res;
+}
+function renderDesember(){
+  const scope = (Object.values(OKTOBER_TARGET_CABANG).find(c=>c.branches.includes(currentBranch)) || { branches:[currentBranch] }).branches;
+  const resBy = {}; scope.forEach(b=>{ resBy[b] = calcDesember(b); });
+  const salesList = getSalesList(), res = resBy[currentBranch];
+  const nSales = scope.reduce((a, b)=>a + OKTOBER_SALES[b].length, 0);
+  const sumAll = id=>scope.reduce((a, b)=>a + OKTOBER_SALES[b].reduce((x, s)=>x + ((resBy[b][id] && resBy[b][id][s]) || 0), 0), 0);
+  const rp = n=>'Rp ' + n.toLocaleString('id-ID');
+  const table = document.getElementById('mainTable');
+  table.className = '';
+  table.innerHTML = '<caption>Program Insentif Desember</caption>';
+  const bar = p_=>{ const w = Math.max(0, Math.min(p_, 100)); return `<td class="bar-cell"><div class="bar-wrap"><div class="bar-bg"><div class="bar-fill" style="width:${w}%"></div></div><span class="bar-label">${p_}%</span></div></td>`; };
+  const title = t=>{ const tr = table.insertRow(-1); tr.innerHTML = `<td colspan="5" style="background:#0a5c36;color:#fff;font-weight:bold;text-align:left;">${t}</td>`; };
+  const head = ()=>{ const tr = table.insertRow(-1); tr.innerHTML = '<th>Nama Salesman</th><th>Target</th><th>Ach</th><th>%Ach</th><th>Insentif Sales</th>'; };
+  const row = (name, target, achHtml, p_, ins, bold)=>{
+    const tr = table.insertRow(-1);
+    if(bold){ tr.style.background = '#eef3ea'; tr.className = 'tot-row'; }
+    tr.innerHTML = `<td class="nama"${bold ? ' style="color:#000;"' : ''}>${name}</td><td${bold ? ' style="font-weight:bold;"' : ''}>${target}</td><td${bold ? ' style="font-weight:bold;"' : ''}>${achHtml}</td>${bar(p_)}<td style="font-weight:bold;white-space:nowrap;">${ins}</td>`;
+  };
+  const sumSales = {}; salesList.forEach(s=>{ sumSales[s] = 0; });
+  let sumSpv = 0;
+
+  // RO NS Milky Mango (angka November terkunci)
+  const M = DES_MANGO, spvTarget = M.spvTargetPerSales * nSales;
+  title(`${M.title} &bull; ${M.periode} &bull; Sales ${rp(M.salesNov)} (1 bln, cair Des) / ${rp(M.salesDes)} (2 bln) &bull; SPV ${rp(M.spvNov)} / ${rp(M.spvDes)}`);
+  head();
+  salesList.forEach(s=>{
+    const nov = res.ndMangoNov[s] || 0, all = res.ndMango[s] || 0;
+    const ins = nov >= M.target ? M.salesNov : (all >= M.target ? M.salesDes : 0);
+    sumSales[s] += ins;
+    row(s, M.target, `${all}<div style="font-size:11px;color:#667085;">Nov: ${nov} (terkunci)</div>`, pct(all, M.target), ins ? rp(ins) : '-');
+  });
+  const novTot = sumAll('ndMangoNov'), allTot = sumAll('ndMango');
+  const spvIns = novTot >= spvTarget ? M.spvNov : (allTot >= spvTarget ? M.spvDes : 0);
+  sumSpv += spvIns;
+  row('SPV (Total ' + scope.join(' + ') + ')', spvTarget, allTot, pct(allTot, spvTarget), spvIns ? rp(spvIns) : '-', true);
+
+  DES_PROGRAMS.forEach(p=>{
+    title(`${p.title} &bull; ${p.periode} &bull; Sales ${rp(p.sales)} / SPV ${rp(p.spv)}`);
+    head();
+    salesList.forEach(s=>{
+      const ach = (res[p.id] && res[p.id][s]) || 0, ins = ach >= p.target ? p.sales : 0;
+      sumSales[s] += ins;
+      row(s, p.target, ach, pct(ach, p.target), ins ? rp(ins) : '-');
+    });
+    const tgt = Math.round(DES_SPV_PCT * p.target * nSales), tot = sumAll(p.id), sIns = tot >= tgt ? p.spv : 0;
+    sumSpv += sIns;
+    row('SPV (Total ' + scope.join(' + ') + ')', tgt, tot, pct(tot, tgt), sIns ? rp(sIns) : '-', true);
+  });
+
+  title('Ringkasan: Total Insentif Desember');
+  const th = table.insertRow(-1); th.innerHTML = '<th colspan="2">Nama Salesman</th><th colspan="3">Total Insentif</th>';
+  salesList.forEach(s=>{ const tr = table.insertRow(-1); tr.innerHTML = `<td class="nama" colspan="2">${s}</td><td colspan="3" style="text-align:right;font-weight:bold;">${rp(sumSales[s])}</td>`; });
+  const tr = table.insertRow(-1); tr.style.background = '#eef3ea'; tr.className = 'tot-row';
+  tr.innerHTML = `<td class="nama" colspan="2" style="color:#000;">SPV (${scope.join(' + ')})</td><td colspan="3" style="text-align:right;font-weight:bold;">${rp(sumSpv)}</td>`;
+  document.getElementById('status').textContent = rawData.length ? `Selesai menghitung dari ${rawData.length} baris data (Desember).` : '';
+}
+
 const OKTOBER_PERIODE = 'Oktober - November';
 const OKTOBER_KPI = [
   { id:'okEaHilo', title:'EA Hilo (EA Okt + EA Nov)', periode:OKTOBER_PERIODE, target:120 },
@@ -6266,7 +6382,7 @@ function renderDesemberKosong(){
 }
 
 function compute(){
-  if(insentifViewMonth === 'Desember'){ renderDesemberKosong(); return; }
+  if(insentifViewMonth === 'Desember'){ if(currentBranch === 'TargetCabang') renderDesemberKosong(); else renderDesember(); return; }
   if(currentBranch === 'TargetCabang'){ computeTargetCabang(); return; }
   if(currentBranch === 'SehatIndah'){ computeSehatIndah(); return; }
   if(currentBranch === 'TokoPareto'){ computeSehatPareto(); return; }
