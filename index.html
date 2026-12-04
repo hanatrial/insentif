@@ -5632,7 +5632,7 @@ function processFile(){
   };
   reader.onload = async function(e){
     await new Promise(resolve => setTimeout(resolve, 0)); // biar status "Membaca file..." kelihatan sebelum parsing berat
-    let stokSehat = null;
+    let stokSehat = null, sehatUpload = false;
     try{
       const data = new Uint8Array(e.target.result);
       const wb = XLSX.read(data, {type:'array', cellDates:true});
@@ -5656,13 +5656,27 @@ function processFile(){
           : `❌ Tidak ada baris bertanggal Oktober-Desember ${YEAR} dari ${allRows.length} baris yang dibaca. Data cloud TIDAK diganti. Cek kolom Tgl dan periode file.`, 'error');
         return;
       }
-      rawData = simpan;
+      rawData = simpan; sehatUpload = sehat;
       if(sehat){ try{ stokSehat = parseSehatStok(wb); }catch(e){ console.warn('stok Sehat Indah gagal dibaca', e); } }
     }catch(parseErr){
       setStatus(`❌ GAGAL MEMBACA/PARSING FILE: ${parseErr.message}`, 'error');
       return;
     }
-    setStatus(`⏳ Terbaca ${rawData.length} baris. Mengunggah ke cloud (mengganti data lama)...`, 'pending');
+    // Gabung dengan data cloud: hanya bulan yang ada di file baru yang diganti, bulan lain dipertahankan
+    // (mis. upload Desember tidak menghapus Okt-Nov; MT 5 Varian Okt-Des butuh data 3 bulan).
+    let gabung = '';
+    if(!sehatUpload){
+      const bln = r=>{ const d = toDate(field(r, 'Tgl')); return d ? d.getFullYear() * 12 + d.getMonth() : null; };
+      const baru = new Set(rawData.map(bln));
+      try{
+        const lama = (await loadDataFromCloud(currentUser)).filter(inOktNov).filter(r=>!baru.has(bln(r)));
+        if(lama.length){ rawData = lama.concat(rawData); gabung = ` (${lama.length} baris bulan lain di cloud dipertahankan)`; }
+      }catch(err){
+        setStatus(`❌ Gagal membaca data cloud lama untuk digabung: ${err.message}. Data cloud TIDAK diganti.`, 'error');
+        return;
+      }
+    }
+    setStatus(`⏳ Terbaca ${rawData.length} baris${gabung}. Mengunggah ke cloud...`, 'pending');
     let saveError = null;
     try{
       await saveDataToCloud(currentUser, rawData);
@@ -5679,7 +5693,7 @@ function processFile(){
         try{ await saveSehatStokToCloud(stokSehat); stokInfo = ` Stok (${stokSehat.sheet}) ikut tersimpan: ${stokSehat.rows.length} item.`; }
         catch(e){ stokInfo = ` Penjualan tersimpan, tapi stok GAGAL disimpan: ${e.message}`; }
       }
-      setStatus(`✅ TERSIMPAN DI CLOUD — data ${currentUser} sudah diganti (${rawData.length} baris).${stokInfo}`, 'ok');
+      setStatus(`✅ TERSIMPAN DI CLOUD — data ${currentUser} (${rawData.length} baris)${gabung}.${stokInfo}`, 'ok');
     }
   };
   reader.readAsArrayBuffer(f);
