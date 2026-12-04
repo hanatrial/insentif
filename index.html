@@ -5257,6 +5257,7 @@ function calcDesember(branch){
   Object.keys(ns7).forEach(k=>{ if(ns7[k].size >= OKTOBER_NS7_THRESHOLD) bump(res.dsNs7, k); });
   const mg = calcRoMango(branch);
   res.ndMango = mg.all; res.ndMangoNov = mg.nov;
+  if(OKTOBER_MT5.byBranch[branch]) res.okMt5 = calcMt5(salesList);   // MT 5 Varian (Okt-Des): Bulukumba & Gorontalo
   return res;
 }
 function desScope(branch){
@@ -5332,6 +5333,20 @@ function renderDesember(){
     }
     cabangRow(i + 1);
   });
+
+  // MT 5 Varian (periode Okt-Des) khusus Bulukumba & Gorontalo
+  const mt5 = OKTOBER_MT5.byBranch[currentBranch];
+  if(mt5){
+    title(`${OKTOBER_MT5.title} &bull; ${OKTOBER_MT5.periode} &bull; Sales ${desRp(mt5.nominal)}`);
+    head();
+    let tot = 0;
+    salesList.forEach(s=>{
+      const ach = (res.okMt5 && res.okMt5[s]) || 0, ins = ach >= mt5.target ? mt5.nominal : 0;
+      tot += ach; sumSales[s] += ins;
+      row(s, mt5.target, ach, pct(ach, mt5.target), ins ? desRp(ins) : '-');
+    });
+    row('TOTAL CABANG', mt5.targetCabang, tot, pct(tot, mt5.targetCabang), '', true);
+  }
 
   title('Ringkasan: Total Insentif Desember');
   const th = table.insertRow(-1); th.innerHTML = '<th colspan="2">Nama Salesman</th><th colspan="3">Total Insentif</th>';
