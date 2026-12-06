@@ -52,11 +52,14 @@
   <aside id="side">
     <button class="act" id="btnLoc">Lokasi saya</button>
     <button class="act sec" id="btnAll">Lihat semua toko</button>
+    <button class="act sec" id="btnCopy">Salin koordinat koreksi</button>
+    <button class="act sec" id="btnReset">Reset koreksi</button>
     <div class="note" id="locinfo"></div>
     <h2>Sales</h2>
     <div id="legend"></div>
     <div id="nearWrap" style="display:none"><h2>Terdekat dari saya</h2><div id="near"></div></div>
-    <div class="note">Akurasi titik: <b>tepat</b> = ketemu usahanya di OpenStreetMap, <b>jalan</b> = titik di jalan alamat toko (geser beberapa puluh meter), <b>kecamatan</b> = perkiraan di sekitar pusat kecamatan. Alamat di FJP tidak punya koordinat, jadi posisi dicari dari nama dan alamat toko.</div>
+    <div class="note">Titik belum pas? Ketuk toko, lalu <b>Pakai lokasi saya</b> (saat berdiri di toko) atau <b>Pindahkan titik</b> (lalu ketuk lokasi yang benar di peta). Koreksi tersimpan di HP/laptop ini.</div>
+    <div class="note">Akurasi titik: <b>tepat</b> = ketemu usahanya di OpenStreetMap, <b>jalan</b> = titik di jalan alamat toko (geser beberapa puluh meter), <b>kecamatan</b> = perkiraan di sekitar pusat kecamatan, <b>manual</b> = sudah Anda koreksi. Alamat di FJP tidak punya koordinat, jadi posisi dicari dari nama dan alamat toko.</div>
   </aside>
   <div id="mapwrap">
     <div id="tiles"></div>
@@ -74,6 +77,11 @@ let W = 0, H = 0, z = 11, cLat = 0.5435, cLon = 123.0568, me = null;
 const w = (lat, lon, zz) => { const s = TS * Math.pow(2, zz), sn = Math.sin(lat * Math.PI / 180); return [(lon + 180) / 360 * s, (0.5 - Math.log((1 + sn) / (1 - sn)) / (4 * Math.PI)) * s]; };
 const ll = (x, y, zz) => { const s = TS * Math.pow(2, zz); return [Math.atan(Math.sinh(Math.PI * (1 - 2 * y / s))) * 180 / Math.PI, x / s * 360 - 180]; };
 const hav = (a, b, c, d) => { const R = 6371, r = Math.PI / 180, dl = (c - a) * r, dg = (d - b) * r, x = Math.sin(dl / 2) ** 2 + Math.cos(a * r) * Math.cos(c * r) * Math.sin(dg / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); };
+const KEY = 'peta_koreksi_v1';
+let kor = {}; try { kor = JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) {}
+const save = () => { try { localStorage.setItem(KEY, JSON.stringify(kor)); } catch (e) {} };
+D.toko.forEach(t => { const k = kor[t.n]; if (k) { t.lat = k[0]; t.lon = k[1]; t.q = 'manual'; } });
+let moveIdx = null;
 const tiles = new Map();
 function render() {
   W = wrap.clientWidth; H = wrap.clientHeight;
@@ -100,6 +108,7 @@ function drawMarkers(wx, wy) {
     const c = document.createElementNS(NS, 'circle');
     c.setAttribute('cx', x.toFixed(1)); c.setAttribute('cy', y.toFixed(1)); c.setAttribute('r', t.q === 'kecamatan' ? 7 : 9);
     c.setAttribute('fill', D.sales[t.s].c); c.setAttribute('class', 'mk'); if (t.q === 'kecamatan') c.setAttribute('fill-opacity', '.65');
+    if (t.q === 'manual') c.setAttribute('stroke', '#000');
     c.addEventListener('click', e => { e.stopPropagation(); openPop(i); });
     ov.appendChild(c);
   });
@@ -111,24 +120,43 @@ function drawMarkers(wx, wy) {
   if (popIdx !== null) placePop();
 }
 let popIdx = null;
-const QL = { poi: 'tepat', jalan: 'jalan', kecamatan: 'kecamatan' };
+const QL = { poi: 'tepat', jalan: 'jalan', kecamatan: 'kecamatan', manual: 'manual' };
 function openPop(i) {
   popIdx = i; const t = D.toko[i];
   const dist = me ? '<br>Jarak dari saya: <b>' + fmtKm(hav(me.lat, me.lon, t.lat, t.lon)) + '</b>' : '';
-  pop.innerHTML = '<b>' + esc(t.n) + '</b><br>' + esc(D.sales[t.s].n) + '<br>' + esc(t.kec) + (t.visit ? ' &bull; ' + esc(t.visit) : '') + '<br>Akurasi titik: ' + QL[t.q] + dist;
+  pop.innerHTML = '<b>' + esc(t.n) + '</b><br>' + esc(D.sales[t.s].n) + '<br>' + esc(t.kec) + (t.visit ? ' &bull; ' + esc(t.visit) : '') + '<br>Akurasi titik: ' + QL[t.q] + dist +
+    '<div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">' + (me ? '<button class="act" style="width:auto;padding:5px 8px;font-size:12px" onclick="setMe(' + i + ')">Pakai lokasi saya</button>' : '') +
+    '<button class="act sec" style="width:auto;margin:0;padding:5px 8px;font-size:12px" onclick="startMove(' + i + ')">Pindahkan titik</button></div>';
   pop.style.display = 'block'; placePop();
 }
 function placePop() { const [wx, wy] = w(cLat, cLon, z), t = D.toko[popIdx], [x, y] = pos(t.lat, t.lon, wx, wy); pop.style.left = Math.max(4, Math.min(W - 238, x - 115)) + 'px'; pop.style.top = Math.max(4, Math.min(H - 110, y - 100)) + 'px'; }
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fmtKm = k => k < 1 ? Math.round(k * 1000) + ' m' : k.toFixed(1) + ' km';
-wrap.addEventListener('click', () => { popIdx = null; pop.style.display = 'none'; });
+pop.addEventListener('click', e => e.stopPropagation());
+let moved = false;
+function setPos(i, lat, lon) { const t = D.toko[i]; t.lat = +lat.toFixed(6); t.lon = +lon.toFixed(6); t.q = 'manual'; kor[t.n] = [t.lat, t.lon]; save(); render(); openPop(i); }
+window.setMe = i => setPos(i, me.lat, me.lon);
+window.startMove = i => { moveIdx = i; popIdx = null; pop.style.display = 'none'; document.getElementById('locinfo').textContent = 'Ketuk lokasi yang benar di peta untuk: ' + D.toko[i].n; };
+wrap.addEventListener('click', e => {
+  if (moved) { moved = false; return; }
+  if (moveIdx !== null) { const b = wrap.getBoundingClientRect(), [wx, wy] = w(cLat, cLon, z), [la, lo] = ll(wx + e.clientX - b.left - W / 2, wy + e.clientY - b.top - H / 2, z); const i = moveIdx; moveIdx = null; document.getElementById('locinfo').textContent = 'Titik dipindahkan.'; setPos(i, la, lo); return; }
+  popIdx = null; pop.style.display = 'none';
+});
+document.getElementById('btnCopy').onclick = async () => {
+  const txt = JSON.stringify(Object.fromEntries(Object.entries(kor).map(([k, v]) => [k, v])), null, 1), info = document.getElementById('locinfo');
+  if (!Object.keys(kor).length) { info.textContent = 'Belum ada koreksi.'; return; }
+  try { await navigator.clipboard.writeText(txt); info.textContent = Object.keys(kor).length + ' koordinat koreksi disalin. Tempel ke chat untuk dikirim.'; } catch (e) { prompt('Salin teks ini:', txt); }
+};
+document.getElementById('btnReset').onclick = () => { if (confirm('Hapus semua koreksi di perangkat ini?')) { kor = {}; save(); location.reload(); } };
 // geser, pinch, zoom
 const ptr = new Map(); let last = null;
-wrap.addEventListener('pointerdown', e => { ptr.set(e.pointerId, [e.clientX, e.clientY]); wrap.setPointerCapture(e.pointerId); wrap.classList.add('drag'); last = null; });
+let startPt = [0, 0];
+wrap.addEventListener('pointerdown', e => { startPt = [e.clientX, e.clientY]; moved = false; ptr.set(e.pointerId, [e.clientX, e.clientY]); wrap.setPointerCapture(e.pointerId); wrap.classList.add('drag'); last = null; });
 wrap.addEventListener('pointermove', e => {
   if (!ptr.has(e.pointerId)) return;
   const prev = ptr.get(e.pointerId); const cur = [e.clientX, e.clientY];
   if (ptr.size === 1) {
+    if (Math.hypot(cur[0] - prev[0], cur[1] - prev[1]) > 0) moved = moved || Math.hypot(cur[0] - startPt[0], cur[1] - startPt[1]) > 5;
     const [wx, wy] = w(cLat, cLon, z); [cLat, cLon] = ll(wx - (cur[0] - prev[0]), wy - (cur[1] - prev[1]), z); clampC();
   } else if (ptr.size === 2) {
     const o = [...ptr.entries()].find(([id]) => id !== e.pointerId)[1];
