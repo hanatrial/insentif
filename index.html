@@ -203,8 +203,8 @@
 <div id="monthToggleRow" class="toolbar hidden">
   <span style="font-size:13px; font-weight:bold;">Bulan:</span>
   <button id="btn-month-Oktober" onclick="switchInsentifMonth('Oktober')">Oktober</button>
-  <button id="btn-month-November" class="branch-active" onclick="switchInsentifMonth('November')">November</button>
-  <button id="btn-month-Desember" onclick="switchInsentifMonth('Desember')">Desember</button>
+  <button id="btn-month-November" onclick="switchInsentifMonth('November')">November</button>
+  <button id="btn-month-Desember" class="branch-active" onclick="switchInsentifMonth('Desember')">Desember</button>
 </div>
 
 <div id="bspUploadRow" class="toolbar hidden">
@@ -4902,7 +4902,7 @@ const TOKO_TARGETS = {
 };
 
 let currentDashboardMonth = 'Oktober';
-let insentifViewMonth = 'November'; // toggle bulan untuk Irfan & Teddy: Oktober = tanpa EA Milky Mango
+let insentifViewMonth = 'Desember'; // toggle bulan untuk Irfan & Teddy: Oktober = tanpa EA Milky Mango
 function inDashboardMonth(tgl){
   const d = toDate(tgl);
   if(!d) return false;
@@ -5067,11 +5067,11 @@ async function login(user){
   document.getElementById('btn-exportImage').classList.toggle('hidden', isDashboard);
   document.getElementById('monthToggleRow').classList.toggle('hidden', !(isDashboard || user === 'Irfan' || user === 'Teddy'));
   document.getElementById('btn-month-November').classList.remove('hidden');   // RKA (dashboard) juga punya toggle Oktober / November
-  currentDashboardMonth = 'November';   // dashboard hanya mengambil data bulan yang dipilih (per bulan, lihat inDashboardMonth)
-  insentifViewMonth = 'November';
+  currentDashboardMonth = 'Desember';   // dashboard hanya mengambil data bulan yang dipilih (per bulan, lihat inDashboardMonth)
+  insentifViewMonth = 'Desember';   // halaman dibuka di bulan Desember (default)
   document.getElementById('btn-month-Oktober').classList.remove('branch-active');
-  document.getElementById('btn-month-Desember').classList.remove('branch-active');
-  document.getElementById('btn-month-November').classList.add('branch-active');
+  document.getElementById('btn-month-November').classList.remove('branch-active');
+  document.getElementById('btn-month-Desember').classList.add('branch-active');
   if(!isDashboard){ hideAchSlider(); hideSalesFilter(); }
   ['tokoMT','BSP','totalTarget'].forEach(id=>{
     const btn = document.getElementById('btn-' + id);
