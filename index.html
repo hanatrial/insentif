@@ -5351,7 +5351,49 @@ function renderDesember(){
   title('Ringkasan: Total Insentif Desember');
   const th = table.insertRow(-1); th.innerHTML = '<th colspan="2">Nama Salesman</th><th colspan="3">Total Insentif</th>';
   salesList.forEach(s=>{ const tr = table.insertRow(-1); tr.innerHTML = `<td class="nama" colspan="2">${s}</td><td colspan="3" style="text-align:right;font-weight:bold;">${desRp(sumSales[s])}</td>`; });
+
+  // Kompetisi cabang (Makassar & Bulukumba): skor = %volume Hilo x 40 + %EA Matcha x 60
+  const komp = DES_KOMPETISI[currentBranch];
+  if(komp){
+    const k = calcKompetisi(currentBranch);
+    title(`Kompetisi Desember &bull; Grup ${komp.grup} &bull; Volume Hilo Traditional (bobot 40) + EA Matcha 6 Renteng (bobot 60)`);
+    const h = table.insertRow(-1); h.innerHTML = '<th>Komponen</th><th>Target</th><th>Ach</th><th>%Ach</th><th>Poin</th>';
+    const poin = (ach, target, bobot)=>ach / target * bobot;
+    const fmtPoin = n=>n.toLocaleString('id-ID', { minimumFractionDigits:2, maximumFractionDigits:2 });
+    const pVol = poin(k.volume, komp.volume, 40), pEa = poin(k.ea, komp.ea, 60);
+    row('Volume Hilo (All)', desRp(komp.volume), desRp(Math.round(k.volume)), pct(k.volume, komp.volume), fmtPoin(pVol));
+    row('EA Matcha 6 Renteng', komp.ea, k.ea, pct(k.ea, komp.ea), fmtPoin(pEa));
+    const tr = table.insertRow(-1); tr.style.background = '#eef3ea'; tr.className = 'tot-row';
+    tr.innerHTML = `<td class="nama" colspan="4" style="color:#000;">TOTAL SKOR</td><td style="font-weight:bold;">${fmtPoin(pVol + pEa)}</td>`;
+  }
   document.getElementById('status').textContent = rawData.length ? `Selesai menghitung dari ${rawData.length} baris data (Desember).` : '';
+}
+
+const DES_KOMPETISI = {
+  Makassar: { grup:'A', volume:212010375, ea:280 },
+  Bulukumba: { grup:'C', volume:33116738, ea:80 }
+};
+// Semua sales selain UMUM, baris TRADITIONAL, bulan Desember. Bulukumba = sales resmi Bulukumba, Makassar = sisanya (sama dengan Total Target).
+// Volume = DPP semua item Hilo; EA = toko per sales dengan total Matcha PLS >= 6 renceng.
+function calcKompetisi(branch){
+  const rDes = periodRange('Desember'), matcha = {};
+  let volume = 0;
+  rawData.forEach(r=>{
+    if(isUmumRow(r)) return;
+    const sales = normSales(field(r, 'Nama Sales', 'NamaSales'));
+    if(BRANCH_SALES.Bulukumba.includes(sales) !== (branch === 'Bulukumba')) return;
+    if(String(field(r, 'Group 1Barang', 'Group1Barang') || '').trim().toUpperCase() !== 'TRADITIONAL') return;
+    const d = toDate(field(r, 'Tgl'));
+    if(!d || d < rDes[0] || d > rDes[1]) return;
+    const n = String(field(r, 'Nama Barang', 'NamaBarang') || '').toUpperCase().replace(/HI\s+LO/g, 'HILO');
+    if(!n.includes('HILO')) return;
+    volume += Number(field(r, ' DPP ', 'DPP')) || 0;
+    if(!isBonusRow(r) && n.includes('MATCHA') && /\bPLS\b/.test(n)){
+      const key = sales + '|' + String(field(r, 'Ship To', 'ShipTo') || field(r, 'Perusahaan'));
+      matcha[key] = (matcha[key] || 0) + matchaRenceng(field(r, 'Jml', 'Jumlah'), field(r, 'Satuan', 'Unit'), n);
+    }
+  });
+  return { volume, ea: Object.values(matcha).filter(x=>x >= 6).length };
 }
 
 // Tab Target Cabang (Makassar + Bulukumba) untuk Desember: target cabang, ach, dan nominal insentif SPV
