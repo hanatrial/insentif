@@ -6518,6 +6518,11 @@ function janVarian(barang){
   if(/TEEN|3IN1|BELGIA/.test(n)) return { grup:'TEEN', v:'TEEN COKLAT' };
   return { grup:'HILO', v:n };
 }
+// daftar varian NS yang dihitung di program "5 Varian NS" Januari (per cabang); ditulis sama dengan janVarian().v
+const JAN_NS = {
+  Makassar: ['JERUK PERAS','AMERICAN SWEET ORANGE','LESS SUGAR JERUK PONTIANAK','SWEET MANGO','JERUK NIPIS','ANGGUR','BLACKCURRANT TEA','MILKY ORANGE','MILKY MANGO','STRAWBERRY','SIRSAK','NANAS'],
+  Bulukumba: ['JERUK PERAS','AMERICAN SWEET ORANGE','SWEET MANGO','LEMON TEA','JERUK NIPIS','ANGGUR','JERUK MANIS','LESS SUGAR JERUK PONTIANAK','BLACKCURRANT TEA','LYCHEE TEA','MILKY ORANGE','MILKY MANGO','MARKISA','STRAWBERRY']
+};
 // kunci tanggal 'yyyy-mm-dd'; +2 jam karena pembacaan Excel bisa menghasilkan 23:59:24 hari sebelumnya
 function janHari(tgl){
   const d = toDate(tgl);
@@ -6542,7 +6547,7 @@ function calcJanuari(branch){
     const hari = janHari(so || field(r, 'Tgl'));
     if(!hari || !hari.startsWith(bulan)) return;
     const x = janVarian(field(r, 'Nama Barang', 'NamaBarang'));
-    if(!x) return;
+    if(!x || (x.grup === 'NS' && !JAN_NS[branch].includes(x.v))) return;
     if(!so) tanpaSO++;
     const h = per[hari] = per[hari] || {}, s = h[sales] = h[sales] || {};
     const toko = String(field(r, 'Ship To', 'ShipTo') || field(r, 'Perusahaan'));
