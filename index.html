@@ -6494,7 +6494,7 @@ const JAN_PROGRAMS = {
   Makassar: [
     { title:'4 EC 5 Varian NS', ec:4, varian:5, grup:['NS'], rp:25000 },
     { title:'3 EC 3 Varian Hilo Non School', ec:3, varian:3, grup:['HILO','TEEN'], rp:20000 },
-    { title:'1 EC Hilo School', ec:1, varian:1, grup:['SCHOOL'], rp:10000 }
+    { title:'1 EC Hilo School Coklat', ec:1, varian:1, grup:['SCHOOL'], rasa:['COKLAT'], rp:10000 }
   ],
   Bulukumba: [
     { title:'4 EC 5 Varian NS', ec:4, varian:5, grup:['NS'], rp:25000 },
@@ -6555,7 +6555,7 @@ function calcJanuari(branch){
   });
   const days = Object.keys(per).sort().map(hari=>({ hari, sales: Object.fromEntries(salesList.map(s=>{
     const toko = Object.values(per[hari][s] || {});
-    return [s, progs.map(p=>toko.filter(set=>[...set].filter(k=>p.grup.includes(k.split('|')[0])).length >= p.varian).length)];
+    return [s, progs.map(p=>toko.filter(set=>[...set].filter(k=>{ const [g, v] = k.split('|'); return p.grup.includes(g) && (!p.rasa || p.rasa.includes(v)); }).length >= p.varian).length)];
   })) }));
   return { salesList, progs, days, tanpaSO, trial };
 }
