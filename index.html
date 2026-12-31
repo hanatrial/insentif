@@ -51,9 +51,26 @@
   table.pareto th, table.pareto td { padding-left:5px; padding-right:5px; }
   table.pareto td.angka { white-space:nowrap; }
   .toolbar button.branch-active { background:#073d24; box-shadow: inset 0 0 0 2px #fff; }
-    #mainTable.jan-grid { display:block; overflow-x:auto; max-width:100%; }
-    #mainTable.jan-grid td:first-child, #mainTable.jan-grid th:first-child { position:sticky; left:0; z-index:1; }
-    #mainTable.jan-grid td.nama { background:#fff; }
+    /* heatmap hijau-putih khusus tabel Januari */
+    #mainTable.jan-grid { display:block; overflow-x:auto; max-width:100%; border-collapse:separate; border-spacing:3px; background:#fff; border:1px solid #dbe7df; border-radius:8px; padding:8px; box-shadow:none; }
+    #mainTable.jan-grid caption { background:#fff; color:#0b2b26; text-align:left; padding:4px 2px 8px; font-size:15px; border:0; }
+    #mainTable.jan-grid th, #mainTable.jan-grid td { border:0; background:#fff; color:#0b2b26; text-align:center; white-space:nowrap; }
+    #mainTable.jan-grid th { font-size:11px; font-weight:600; color:#5b7068; padding:4px 2px; }
+    #mainTable.jan-grid td { font-size:12px; padding:8px 4px; min-width:34px; border-radius:4px; }
+    #mainTable.jan-grid td:first-child, #mainTable.jan-grid th:first-child { position:sticky; left:0; z-index:1; text-align:left; background:#fff; border-radius:0; }
+    #mainTable.jan-grid td.nama { font-size:11px; font-weight:700; color:#0b2b26; padding-right:10px; }
+    #mainTable.jan-grid td.nama em { font-style:normal; font-weight:400; color:#5b7068; }
+    #mainTable.jan-grid td.jg-title { text-align:left; padding:16px 2px 4px; font-size:13px; font-weight:700; color:#163832; border-radius:0; border-bottom:2px solid #235347; position:static; }
+    #mainTable.jan-grid td.jg-title span { position:sticky; left:2px; }
+    #mainTable.jan-grid td.jg-title small { font-weight:400; color:#5b7068; margin-left:8px; }
+    #mainTable.jan-grid td.jg-0, #mainTable.jan-grid .jg-legend .jg-0 { background:#f2f6f3; color:#7d918a; }
+    #mainTable.jan-grid td.jg-1, #mainTable.jan-grid .jg-legend .jg-1 { background:#dcefe2; }
+    #mainTable.jan-grid td.jg-2, #mainTable.jan-grid .jg-legend .jg-2 { background:#a9cdb6; }
+    #mainTable.jan-grid td.jg-ok, #mainTable.jan-grid .jg-legend .jg-ok { background:#2f7a57; color:#fff; font-weight:700; }
+    #mainTable.jan-grid tr.jg-spv td { font-weight:700; border-top:1px solid #dbe7df; border-radius:0; }
+    #mainTable.jan-grid td.jg-rp { text-align:left; font-weight:700; }
+    #mainTable.jan-grid td.jg-legend { text-align:left; padding-top:14px; position:static; }
+    #mainTable.jan-grid .jg-legend span { display:inline-block; padding:5px 10px; border-radius:4px; margin-right:6px; font-size:11px; }
 </style>
 <style>
   .login-screen {
@@ -6549,24 +6566,26 @@ function renderJanuari(){
     table.insertRow(-1).innerHTML = '<td style="padding:16px; color:#667085;">Belum ada data order.</td>';
     return;
   }
-  const span = days.length + 2;
-  const title = t=>{ table.insertRow(-1).innerHTML = `<td colspan="${span}" style="background:#0a5c36;color:#fff;font-weight:bold;text-align:left;">${t}</td>`; };
+  const span = days.length + 1;
+  const title = t=>{ table.insertRow(-1).innerHTML = `<td colspan="${span}" class="jg-title"><span>${t}</span></td>`; };
+  const warna = (n, ec)=>n >= ec ? 'jg-ok' : n === 0 ? 'jg-0' : n * 2 >= ec ? 'jg-2' : 'jg-1';
   const total = salesList.map(()=>0);
   progs.forEach((p, pi)=>{
-    title(`${p.title} &bull; ${rp(p.rp)}/hari &bull; angka = jumlah EC, hijau = achieve`);
-    table.insertRow(-1).innerHTML = '<th>Nama Sales</th>' + days.map(d=>`<th>${+d.hari.slice(8)}</th>`).join('') + '<th>Hari Achieve</th>';
+    title(`${p.title} <small>${rp(p.rp)}/hari &bull; target ${p.ec} EC</small>`);
+    table.insertRow(-1).innerHTML = '<th>Nama Sales</th>' + days.map(d=>`<th>${+d.hari.slice(8)}</th>`).join('');
     salesList.forEach((s, si)=>{
       let hit = 0;
-      const sel = days.map(d=>{ const n = d.sales[s][pi], ok = n >= p.ec; if(ok) hit++; return `<td style="${ok ? 'background:#C6EFCE;color:#006100;font-weight:bold;' : ''}">${n}</td>`; }).join('');
+      const sel = days.map(d=>{ const n = d.sales[s][pi]; if(n >= p.ec) hit++; return `<td class="${warna(n, p.ec)}">${n}</td>`; }).join('');
       total[si] += hit * p.rp;
-      table.insertRow(-1).innerHTML = `<td class="nama" style="white-space:nowrap;">${s}</td>${sel}<td style="font-weight:bold;">${hit}</td>`;
+      table.insertRow(-1).innerHTML = `<td class="nama">${s} <em>(${hit} hari)</em></td>${sel}`;
     });
     const spv = days.map(d=>salesList.filter(s=>d.sales[s][pi] >= p.ec).length);
-    const tr = table.insertRow(-1); tr.style.background = '#eef3ea'; tr.className = 'tot-row';
-    tr.innerHTML = '<td class="nama" style="color:#000;white-space:nowrap;">SPV (sales achieve)</td>' + spv.map(n=>`<td style="font-weight:bold;">${n}</td>`).join('') + `<td style="font-weight:bold;">${spv.reduce((a, b)=>a + b, 0)}</td>`;
+    const tr = table.insertRow(-1); tr.className = 'jg-spv';
+    tr.innerHTML = `<td class="nama">SPV <em>(${spv.reduce((a, b)=>a + b, 0)} achieve)</em></td>` + spv.map(n=>`<td>${n}</td>`).join('');
   });
   title('Total Insentif Sales');
-  salesList.forEach((s, si)=>{ table.insertRow(-1).innerHTML = `<td class="nama" style="white-space:nowrap;">${s}</td><td colspan="${span - 1}" style="text-align:left;font-weight:bold;">${rp(total[si])}</td>`; });
+  salesList.forEach((s, si)=>{ table.insertRow(-1).innerHTML = `<td class="nama">${s}</td><td colspan="${span - 1}" class="jg-rp">${rp(total[si])}</td>`; });
+  table.insertRow(-1).innerHTML = `<td colspan="${span}" class="jg-legend"><span class="jg-0">0 EC</span><span class="jg-1">di bawah separuh target</span><span class="jg-2">separuh target ke atas</span><span class="jg-ok">achieve</span></td>`;
   document.getElementById('status').textContent = `Selesai menghitung dari ${rawData.length} baris data (${trial ? 'trial Desember' : 'Januari'}).` + (tanpaSO ? ` ${tanpaSO} baris tanpa TglSO dihitung pakai tanggal faktur.` : '');
 }
 
