@@ -68,6 +68,7 @@
     #mainTable.jan-grid td.jg-2, #mainTable.jan-grid .jg-legend .jg-2 { background:#a9cdb6; }
     #mainTable.jan-grid td.jg-ok, #mainTable.jan-grid .jg-legend .jg-ok { background:#2f7a57; color:#fff; font-weight:700; }
     #mainTable.jan-grid tr.jg-spv td { font-weight:700; border-top:1px solid #dbe7df; border-radius:0; }
+    #mainTable.jan-grid tr.jg-spv td.jg-ok { border-radius:4px; }
     #mainTable.jan-grid td.jg-rp { text-align:left; font-weight:700; }
     #mainTable.jan-grid td.jg-legend { text-align:left; padding-top:14px; position:static; }
     #mainTable.jan-grid .jg-legend span { display:inline-block; padding:5px 10px; border-radius:4px; margin-right:6px; font-size:11px; }
@@ -6501,6 +6502,8 @@ const JAN_PROGRAMS = {
     { title:'1 EC 2 Varian Hilo School dan Teen', ec:1, varian:2, grup:['SCHOOL','TEEN'], rp:10000 }
   ]
 };
+// target SPV per hari: minimal sekian sales achieve (sel jadi hijau)
+const JAN_SPV_TARGET = { Makassar:5, Bulukumba:2 };
 // nama SKU -> { grup, v }; beda gramasi / kemasan / promo = varian yang sama
 function janVarian(barang){
   let n = String(barang || '').toUpperCase().replace(/HI\s+LO/g, 'HILO').replace(/\([^)]*\)/g, ' ');
@@ -6581,7 +6584,8 @@ function renderJanuari(){
     });
     const spv = days.map(d=>salesList.filter(s=>d.sales[s][pi] >= p.ec).length);
     const tr = table.insertRow(-1); tr.className = 'jg-spv';
-    tr.innerHTML = `<td class="nama">SPV <em>(${spv.reduce((a, b)=>a + b, 0)} achieve)</em></td>` + spv.map(n=>`<td>${n}</td>`).join('');
+    const tgt = JAN_SPV_TARGET[currentBranch];
+    tr.innerHTML = `<td class="nama">SPV <em>(${spv.filter(n=>n >= tgt).length} hari, target ${tgt} sales)</em></td>` + spv.map(n=>`<td class="${n >= tgt ? 'jg-ok' : ''}">${n}</td>`).join('');
   });
   title('Total Insentif Sales');
   salesList.forEach((s, si)=>{ table.insertRow(-1).innerHTML = `<td class="nama">${s}</td><td colspan="${span - 1}" class="jg-rp">${rp(total[si])}</td>`; });
