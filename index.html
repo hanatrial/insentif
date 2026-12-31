@@ -51,6 +51,9 @@
   table.pareto th, table.pareto td { padding-left:5px; padding-right:5px; }
   table.pareto td.angka { white-space:nowrap; }
   .toolbar button.branch-active { background:#073d24; box-shadow: inset 0 0 0 2px #fff; }
+    #mainTable.jan-grid { display:block; overflow-x:auto; max-width:100%; }
+    #mainTable.jan-grid td:first-child, #mainTable.jan-grid th:first-child { position:sticky; left:0; z-index:1; }
+    #mainTable.jan-grid td.nama { background:#fff; }
 </style>
 <style>
   .login-screen {
@@ -6504,6 +6507,9 @@ function calcJanuari(branch){
   const salesList = OKTOBER_SALES[branch], progs = JAN_PROGRAMS[branch];
   const per = {};   // per[hari][sales][toko] = Set 'GRUP|varian'
   let tanpaSO = 0;
+  // selama belum ada order Januari, tampilkan TRIAL pakai data Desember (otomatis pindah begitu data Januari diupload)
+  const trial = !rawData.some(r=>salesList.includes(normSales(field(r, 'Nama Sales', 'NamaSales'))) && String(janHari(field(r, 'TglSO') || field(r, 'Tgl'))).startsWith('2027-01'));
+  const bulan = trial ? '2026-12' : '2027-01';
   rawData.forEach(r=>{
     const sales = normSales(field(r, 'Nama Sales', 'NamaSales'));
     if(!salesList.includes(sales) || isBonusRow(r)) return;
@@ -6512,7 +6518,7 @@ function calcJanuari(branch){
     if(jml !== null && !(Number(jml) > 0)) return;   // retur
     const so = field(r, 'TglSO');
     const hari = janHari(so || field(r, 'Tgl'));
-    if(!hari || !hari.startsWith('2027-01')) return;
+    if(!hari || !hari.startsWith(bulan)) return;
     const x = janVarian(field(r, 'Nama Barang', 'NamaBarang'));
     if(!x) return;
     if(!so) tanpaSO++;
@@ -6524,7 +6530,7 @@ function calcJanuari(branch){
     const toko = Object.values(per[hari][s] || {});
     return [s, progs.map(p=>toko.filter(set=>[...set].filter(k=>p.grup.includes(k.split('|')[0])).length >= p.varian).length)];
   })) }));
-  return { salesList, progs, days, tanpaSO };
+  return { salesList, progs, days, tanpaSO, trial };
 }
 function renderJanuari(){
   const table = document.getElementById('mainTable');
@@ -6535,36 +6541,33 @@ function renderJanuari(){
     table.insertRow(-1).innerHTML = '<td style="padding:24px; text-align:center; color:#667085;">Insentif harian Januari ada di tab Makassar dan Bulukumba.</td>';
     return;
   }
-  const { salesList, progs, days, tanpaSO } = calcJanuari(currentBranch);
+  const { salesList, progs, days, tanpaSO, trial } = calcJanuari(currentBranch);
   const rp = n=>'Rp ' + n.toLocaleString('id-ID');
-  const cols = progs.length + 3;
-  const title = (t, span)=>{ table.insertRow(-1).innerHTML = `<td colspan="${span}" style="background:#0a5c36;color:#fff;font-weight:bold;text-align:left;">${t}</td>`; };
-
-  title('Ringkasan: hari tercapai dan insentif &bull; per hari, tanggal SO', cols);
-  table.insertRow(-1).innerHTML = '<th>Nama Salesman</th>' + progs.map(p=>`<th>${p.title}<br>${rp(p.rp)}/hari</th>`).join('') + '<th>Hari Ada Order</th><th>Total Insentif</th>';
-  let grand = 0;
-  salesList.forEach(s=>{
-    const hit = progs.map((p, i)=>days.filter(d=>d.sales[s][i] >= p.ec).length);
-    const total = hit.reduce((a, h, i)=>a + h * progs[i].rp, 0);
-    grand += total;
-    const aktif = days.filter(d=>d.sales[s].some(x=>x > 0)).length;
-    table.insertRow(-1).innerHTML = `<td class="nama">${s}</td>` + hit.map((h, i)=>`<td>${h} hari<div style="font-size:11px;color:#667085;">${rp(h * progs[i].rp)}</div></td>`).join('') + `<td>${aktif}</td><td style="font-weight:bold;white-space:nowrap;">${rp(total)}</td>`;
+  table.className = 'jan-grid';
+  table.innerHTML = '<caption>Program Insentif Harian Januari 2027' + (trial ? ' &bull; TRIAL pakai data Desember 2026' : '') + '</caption>';
+  if(!days.length){
+    table.insertRow(-1).innerHTML = '<td style="padding:16px; color:#667085;">Belum ada data order.</td>';
+    return;
+  }
+  const span = days.length + 2;
+  const title = t=>{ table.insertRow(-1).innerHTML = `<td colspan="${span}" style="background:#0a5c36;color:#fff;font-weight:bold;text-align:left;">${t}</td>`; };
+  const total = salesList.map(()=>0);
+  progs.forEach((p, pi)=>{
+    title(`${p.title} &bull; ${rp(p.rp)}/hari &bull; angka = jumlah EC, hijau = achieve`);
+    table.insertRow(-1).innerHTML = '<th>Nama Sales</th>' + days.map(d=>`<th>${+d.hari.slice(8)}</th>`).join('') + '<th>Hari Achieve</th>';
+    salesList.forEach((s, si)=>{
+      let hit = 0;
+      const sel = days.map(d=>{ const n = d.sales[s][pi], ok = n >= p.ec; if(ok) hit++; return `<td style="${ok ? 'background:#C6EFCE;color:#006100;font-weight:bold;' : ''}">${n}</td>`; }).join('');
+      total[si] += hit * p.rp;
+      table.insertRow(-1).innerHTML = `<td class="nama" style="white-space:nowrap;">${s}</td>${sel}<td style="font-weight:bold;">${hit}</td>`;
+    });
+    const spv = days.map(d=>salesList.filter(s=>d.sales[s][pi] >= p.ec).length);
+    const tr = table.insertRow(-1); tr.style.background = '#eef3ea'; tr.className = 'tot-row';
+    tr.innerHTML = '<td class="nama" style="color:#000;white-space:nowrap;">SPV (sales achieve)</td>' + spv.map(n=>`<td style="font-weight:bold;">${n}</td>`).join('') + `<td style="font-weight:bold;">${spv.reduce((a, b)=>a + b, 0)}</td>`;
   });
-  const tr = table.insertRow(-1); tr.style.background = '#eef3ea'; tr.className = 'tot-row';
-  tr.innerHTML = `<td class="nama" colspan="${cols - 1}" style="color:#000;">TOTAL</td><td style="font-weight:bold;white-space:nowrap;">${rp(grand)}</td>`;
-
-  const span = salesList.length + 1;
-  title('Rincian harian: jumlah EC per program (hijau = tercapai) &bull; urutan ' + progs.map(p=>p.title).join(' | '), span);
-  table.insertRow(-1).innerHTML = '<th>Tanggal SO</th>' + salesList.map(s=>`<th>${s}</th>`).join('');
-  days.slice().reverse().forEach(d=>{
-    table.insertRow(-1).innerHTML = `<td style="white-space:nowrap;">${d.hari.slice(8)} Jan</td>` + salesList.map(s=>{
-      const sisi = d.sales[s].map((n, i)=>`<span style="display:inline-block;min-width:34px;padding:1px 3px;border-radius:4px;${n >= progs[i].ec ? 'background:#C6EFCE;color:#006100;font-weight:bold;' : ''}">${n}/${progs[i].ec}</span>`).join(' ');
-      const uang = d.sales[s].reduce((a, n, i)=>a + (n >= progs[i].ec ? progs[i].rp : 0), 0);
-      return `<td style="white-space:nowrap;">${sisi}<div style="font-size:11px;color:#667085;">${uang ? rp(uang) : '-'}</div></td>`;
-    }).join('');
-  });
-  if(!days.length) table.insertRow(-1).innerHTML = `<td colspan="${span}" style="padding:16px; color:#667085;">Belum ada data order Januari 2027.</td>`;
-  document.getElementById('status').textContent = rawData.length ? `Selesai menghitung dari ${rawData.length} baris data (Januari).` + (tanpaSO ? ` ${tanpaSO} baris tanpa TglSO dihitung pakai tanggal faktur.` : '') : '';
+  title('Total Insentif Sales');
+  salesList.forEach((s, si)=>{ table.insertRow(-1).innerHTML = `<td class="nama" style="white-space:nowrap;">${s}</td><td colspan="${span - 1}" style="text-align:left;font-weight:bold;">${rp(total[si])}</td>`; });
+  document.getElementById('status').textContent = `Selesai menghitung dari ${rawData.length} baris data (${trial ? 'trial Desember' : 'Januari'}).` + (tanpaSO ? ` ${tanpaSO} baris tanpa TglSO dihitung pakai tanggal faktur.` : '');
 }
 
 function compute(){
