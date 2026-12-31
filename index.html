@@ -6516,7 +6516,7 @@ function janVarian(barang){
   n = n.replace(/^HILO( DRINK)?\s*/, '');
   if(n.includes('SCHOOL')) return { grup:'SCHOOL', v: /STRO|STRAW/.test(n) ? 'STRAWBERRY' : /VANIL/.test(n) ? 'VANILLA' : /COK|CHOC/.test(n) ? 'COKLAT' : n };
   if(/TEEN|3IN1|BELGIA/.test(n)) return { grup:'TEEN', v:'TEEN COKLAT' };
-  return { grup:'HILO', v:n };
+  return { grup:'HILO', v:n.replace('CHOCOLATE BANANA', 'CHOCO BANANA').replace('AVOCADO CHOCOLATE', 'AVOCADO CHOCO') };   // nama beda, rasa sama
 }
 // daftar varian NS yang dihitung di program "5 Varian NS" Januari (per cabang); ditulis sama dengan janVarian().v
 const JAN_NS = {
