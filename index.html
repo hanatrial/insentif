@@ -122,7 +122,7 @@
     body { background:#f6f7f9; font-family: Inter, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; color:#101828; -webkit-font-smoothing: antialiased; }
     .toolbar { background:#fff; border:1px solid #eaecf0; border-radius:12px; box-shadow:0 1px 2px rgba(16,24,40,.05); }
     .toolbar button { border-radius:8px; font-weight:600; }
-    #btn-Makassar, #btn-Bulukumba, #btn-Gorontalo, #btn-SehatIndah, #btn-TargetCabang, #btn-TokoPareto, #btn-SHIGorontalo, #btn-BSP, #btn-tokoMT, #btn-totalTarget, #btn-month-Oktober, #btn-month-November, #btn-month-Desember { background:#f2f4f7 !important; color:#344054 !important; box-shadow:none !important; }
+    #btn-Makassar, #btn-Bulukumba, #btn-Gorontalo, #btn-SehatIndah, #btn-TargetCabang, #btn-TokoPareto, #btn-SHIGorontalo, #btn-BSP, #btn-tokoMT, #btn-totalTarget, #btn-month-Oktober, #btn-month-November, #btn-month-Desember, #btn-month-Januari { background:#f2f4f7 !important; color:#344054 !important; box-shadow:none !important; }
     .toolbar button.branch-active { background:#0a5c36 !important; color:#fff !important; box-shadow:none !important; }
     #status { font-size:12px; font-weight:600; }
     .table-wrap { background:#fff; border:1px solid #eaecf0; border-radius:12px; box-shadow:0 1px 3px rgba(16,24,40,.08); }
@@ -205,6 +205,7 @@
   <button id="btn-month-Oktober" onclick="switchInsentifMonth('Oktober')">Oktober</button>
   <button id="btn-month-November" onclick="switchInsentifMonth('November')">November</button>
   <button id="btn-month-Desember" class="branch-active" onclick="switchInsentifMonth('Desember')">Desember</button>
+  <button id="btn-month-Januari" class="hidden" onclick="switchInsentifMonth('Januari')">Januari 2027</button>
 </div>
 
 <div id="bspUploadRow" class="toolbar hidden">
@@ -5072,6 +5073,8 @@ async function login(user){
   document.getElementById('btn-month-Oktober').classList.remove('branch-active');
   document.getElementById('btn-month-November').classList.remove('branch-active');
   document.getElementById('btn-month-Desember').classList.add('branch-active');
+  document.getElementById('btn-month-Januari').classList.remove('branch-active');
+  document.getElementById('btn-month-Januari').classList.toggle('hidden', user !== 'Irfan');
   if(!isDashboard){ hideAchSlider(); hideSalesFilter(); }
   ['tokoMT','BSP','totalTarget'].forEach(id=>{
     const btn = document.getElementById('btn-' + id);
@@ -5099,9 +5102,10 @@ function switchInsentifMonth(month){
   document.getElementById('btn-month-Oktober').classList.toggle('branch-active', month === 'Oktober');
   document.getElementById('btn-month-November').classList.toggle('branch-active', month === 'November');
   document.getElementById('btn-month-Desember').classList.toggle('branch-active', month === 'Desember');
+  document.getElementById('btn-month-Januari').classList.toggle('branch-active', month === 'Januari');
   if(currentMode !== 'dashboard'){
     insentifViewMonth = month;
-    if(rawData.length || month === 'Desember') compute();
+    if(rawData.length || month === 'Desember' || month === 'Januari') compute();
     return;
   }
   currentDashboardMonth = month;
@@ -5140,7 +5144,7 @@ function itemGroupKPI(name){
   return null;
 }
 
-const DATA_PERIODE = 'Oktober - Desember';
+const DATA_PERIODE = 'Oktober - Januari';
 const OKTOBER_MT5 = {
   id:'okMt5', title:'Insentif MT 5 Varian', periode:'Oktober - Desember',
   byBranch:{ Bulukumba:{ target:25, targetCabang:50, nominal:300000 }, Gorontalo:{ target:20, targetCabang:80, nominal:250000 } }
@@ -5443,8 +5447,9 @@ function periodRange(periodeStr){
   const parts = periodeStr.split('-').map(s=>s.trim().toLowerCase());
   const startMonth = MONTHS_ID.indexOf(parts[0]) + 1;
   const endMonth = parts[1] ? (MONTHS_ID.indexOf(parts[1]) + 1) : startMonth;
-  const start = new Date(YEAR, startMonth - 1, 1);
-  const end = new Date(YEAR, endMonth, 0, 23, 59, 59);
+  const tahun = m=>m === 1 ? YEAR + 1 : YEAR;   // program berjalan Okt 2026 - Jan 2027
+  const start = new Date(tahun(startMonth), startMonth - 1, 1);
+  const end = new Date(tahun(endMonth), endMonth, 0, 23, 59, 59);
   return [start, end];
 }
 function toDate(tgl){
@@ -5697,7 +5702,7 @@ function processFile(){
       if(!simpan.length){
         setStatus(sehat
           ? `❌ Tidak ada baris vendor Nutrifood yang terbaca (file asli ${rawObjs.length} baris). Data cloud TIDAK diganti.`
-          : `❌ Tidak ada baris bertanggal Oktober-Desember ${YEAR} dari ${allRows.length} baris yang dibaca. Data cloud TIDAK diganti. Cek kolom Tgl dan periode file.`, 'error');
+          : `❌ Tidak ada baris bertanggal Oktober 2026 - Januari 2027 dari ${allRows.length} baris yang dibaca. Data cloud TIDAK diganti. Cek kolom Tgl dan periode file.`, 'error');
         return;
       }
       rawData = simpan; sehatUpload = sehat;
@@ -5757,10 +5762,10 @@ async function loadUserFromCloud(user){
     rawData = (await loadDataFromCloud(user)).filter(inOktNov);
     if(rawData.length){
       compute();
-      setStatus(`✅ Dimuat ${rawData.length} baris Oktober-Desember dari cloud untuk ${user}.`, 'ok');
+      setStatus(`✅ Dimuat ${rawData.length} baris Oktober 2026 - Januari 2027 dari cloud untuk ${user}.`, 'ok');
     } else {
       compute();
-      setStatus(`⚠️ Belum ada data Oktober-Desember di cloud untuk ${user}. Upload file untuk mengisi.`, 'error');
+      setStatus(`⚠️ Belum ada data Oktober 2026 - Januari 2027 di cloud untuk ${user}. Upload file untuk mengisi.`, 'error');
     }
   }catch(err){
     compute();
@@ -6461,7 +6466,16 @@ function closeTokoModal(){
   document.getElementById('tokoModalOverlay').classList.add('hidden');
 }
 
+// Januari 2027 (Makassar & Bulukumba): program belum ditetapkan
+function renderJanuari(){
+  const table = document.getElementById('mainTable');
+  table.className = '';
+  table.innerHTML = '<caption>Program Insentif Januari 2027</caption><tr><td style="padding:24px; text-align:center; color:#667085;">Belum ada program insentif Januari 2027.</td></tr>';
+  document.getElementById('status').textContent = '';
+}
+
 function compute(){
+  if(insentifViewMonth === 'Januari'){ renderJanuari(); return; }
   if(insentifViewMonth === 'Desember'){ if(currentBranch === 'TargetCabang') renderDesemberTargetCabang(); else renderDesember(); return; }
   if(currentBranch === 'TargetCabang'){ computeTargetCabang(); return; }
   if(currentBranch === 'SehatIndah'){ computeSehatIndah(); return; }
