@@ -6504,6 +6504,8 @@ const JAN_PROGRAMS = {
 };
 // target SPV per hari: minimal sekian sales achieve (sel jadi hijau)
 const JAN_SPV_TARGET = { Makassar:5, Bulukumba:2 };
+// nominal SPV per hari bila target sales achieve tercapai, urutan: NS, Hilo, Hilo School/Teen (hanya tampil di tab Target Cabang)
+const JAN_SPV_RP = [20000, 30000, 25000];
 // nama SKU -> { grup, v }; beda gramasi / kemasan / promo = varian yang sama
 function janVarian(barang){
   let n = String(barang || '').toUpperCase().replace(/HI\s+LO/g, 'HILO').replace(/\([^)]*\)/g, ' ');
@@ -6552,7 +6554,40 @@ function calcJanuari(branch){
   })) }));
   return { salesList, progs, days, tanpaSO, trial };
 }
+// Tab Target Cabang: per tanggal jumlah salesman achieve + nominal SPV
+function renderJanuariCabang(){
+  const table = document.getElementById('mainTable');
+  table.className = 'jan-grid';
+  const rp = n=>'Rp ' + n.toLocaleString('id-ID');
+  const data = Object.keys(JAN_PROGRAMS).map(b=>Object.assign({ branch:b }, calcJanuari(b)));
+  const trial = data.some(x=>x.trial);
+  table.innerHTML = '<caption>Target Cabang Harian Januari 2027' + (trial ? ' &bull; TRIAL pakai data Desember 2026' : '') + '</caption>';
+  let grand = 0;
+  data.forEach(({ branch, salesList, progs, days })=>{
+    const tgt = JAN_SPV_TARGET[branch], span = days.length + 1;
+    table.insertRow(-1).innerHTML = `<td colspan="${span}" class="jg-title"><span>${branch} <small>target ${tgt} sales achieve per hari</small></span></td>`;
+    if(!days.length){ table.insertRow(-1).innerHTML = '<td>Belum ada data order.</td>'; return; }
+    table.insertRow(-1).innerHTML = '<th>Jml Salesman Achieve</th>' + days.map(d=>`<th>${+d.hari.slice(8)}</th>`).join('');
+    const uang = days.map(()=>0);
+    progs.forEach((p, pi)=>{
+      const jml = days.map(d=>salesList.filter(x=>d.sales[x][pi] >= p.ec).length);
+      const hari = jml.filter(n=>n >= tgt).length;
+      jml.forEach((n, i)=>{ if(n >= tgt) uang[i] += JAN_SPV_RP[pi]; });
+      const warna = n=>n >= tgt ? 'jg-ok' : n === 0 ? 'jg-0' : n * 2 >= tgt ? 'jg-2' : 'jg-1';
+      table.insertRow(-1).innerHTML = `<td class="nama">${p.title}<br><em>${rp(JAN_SPV_RP[pi])}/hari &bull; ${hari} hari = ${rp(hari * JAN_SPV_RP[pi])}</em></td>` + jml.map(n=>`<td class="${warna(n)}">${n}</td>`).join('');
+    });
+    const sub = uang.reduce((a, b)=>a + b, 0);
+    grand += sub;
+    const tr = table.insertRow(-1); tr.className = 'jg-spv';
+    tr.innerHTML = `<td class="nama">Nominal SPV <em>(${rp(sub)})</em></td>` + uang.map(n=>`<td>${n ? (n / 1000) + 'rb' : '-'}</td>`).join('');
+  });
+  const span = Math.max(1, ...data.map(x=>x.days.length + 1));
+  table.insertRow(-1).innerHTML = `<td colspan="${span}" class="jg-title"><span>Total Nominal SPV: ${rp(grand)}</span></td>`;
+  document.getElementById('status').textContent = rawData.length ? `Selesai menghitung dari ${rawData.length} baris data (${trial ? 'trial Desember' : 'Januari'}).` : '';
+}
+
 function renderJanuari(){
+  if(currentBranch === 'TargetCabang'){ renderJanuariCabang(); return; }
   const table = document.getElementById('mainTable');
   table.className = '';
   table.innerHTML = '<caption>Program Insentif Harian Januari 2027</caption>';
